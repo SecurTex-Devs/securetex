@@ -203,11 +203,11 @@ try {
 
   // Un entorno sin cerrar aparece en el registro en cuanto falla la comprobación rápida,
   // sin mostrar como vigente el registro limpio de la compilación anterior.
+  // Se edita haciendo clic en líneas cortas: con ajuste de línea, las flechas se mueven por filas visuales.
   const compileLog = pageA.getByRole('region', { name: 'Registro de compilación', exact: true });
-  await editorA.press('Control+End');
-  await pageA.keyboard.press('ArrowUp');
-  await pageA.keyboard.press('Home');
-  await pageA.keyboard.insertText('\\begin{quote}\n');
+  await editorA.locator('.cm-line', { hasText: /^\\begin\{document\}$/ }).click();
+  await pageA.keyboard.press('End');
+  await pageA.keyboard.insertText('\n\\begin{quote}');
   await pageA.getByRole('button', { name: 'Recompilar', exact: true }).click();
   await expect(pageA.getByRole('status').filter({ hasText: 'Falló' })).toBeVisible();
   assert.equal(await compileLog.getByText('Sin errores ni avisos', { exact: true }).count(), 0, 'el registro anterior no se presenta como vigente');
@@ -215,13 +215,13 @@ try {
   await expect(compileLog.getByText(/^\\begin\{quote\} de la línea \d+ se cerró con \\end\{document\}$/)).toBeVisible({ timeout: 60_000 });
   await expect(compileLog.getByText(/^LaTeX Error: \\begin\{quote\} on input line \d+ ended by/)).toBeVisible();
   report('Un entorno sin cerrar aparece en el registro al instante y después con el error real de LaTeX en español');
-  await editorA.press('Control+End');
-  await pageA.keyboard.press('ArrowUp');
-  await pageA.keyboard.press('ArrowUp');
-  await pageA.keyboard.press('Home');
-  await pageA.keyboard.press('Shift+ArrowDown');
-  await pageA.keyboard.press('Delete');
+  await editorA.locator('.cm-line', { hasText: /^\\begin\{quote\}$/ }).click();
+  await pageA.keyboard.press('End');
+  await pageA.keyboard.press('Shift+Home');
+  await pageA.keyboard.press('Backspace');
+  await pageA.keyboard.press('Backspace');
   await expect(editorA).not.toContainText('\\begin{quote}');
+  await expect(editorA.locator('.cm-line', { hasText: /^\\begin\{document\}$/ })).toHaveCount(1);
   await pageA.getByRole('button', { name: 'Recompilar', exact: true }).click();
   await pdfReady(pageA);
 
