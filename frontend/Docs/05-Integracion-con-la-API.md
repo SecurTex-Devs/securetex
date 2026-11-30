@@ -46,7 +46,7 @@ src/shared/api/
 | Orden | Interceptor | Función |
 |---|---|---|
 | 1 | Correlación | Genera `X-Request-Id` y lo propaga al registro del cliente |
-| 2 | CSRF | Añade el token sincronizador en `POST`, `PUT`, `PATCH` y `DELETE` |
+| 2 | CSRF | Añade el token sincronizador en `POST`, `PUT`, `PATCH` y `DELETE`. Lo pide a `GET /auth/csrf`, lo guarda solo en memoria y lo renueva una vez si la API responde `csrf_token` |
 | 3 | Sesión | Envía las credenciales; ante `401` intenta refrescar **una sola vez** |
 | 4 | Errores | Convierte la respuesta en un error tipado del dominio |
 | 5 | Reintentos | Solo en métodos idempotentes, con retroceso exponencial y jitter |

@@ -20,16 +20,24 @@ export class Client {
     return [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; ');
   }
 
-  get csrf() {
-    return this.cookies.get('stx_csrf') ?? this.cookies.get('__Host-stx_csrf');
+  /** Token CSRF de la sesión actual, pedido a GET /auth/csrf y guardado en memoria como hace el navegador. */
+  async csrfToken() {
+    const access = this.cookies.get('stx_at') ?? this.cookies.get('__Host-stx_at');
+    if (!access) return undefined;
+    if (this.csrfCache?.access !== access) {
+      const res = await this.get('/auth/csrf');
+      this.csrfCache = { access, token: res.status === 200 ? res.body.csrfToken : undefined };
+    }
+    return this.csrfCache.token;
   }
 
   async request(method, path, body, { headers = {}, origin = ORIGIN, csrf = true } = {}) {
+    const token = csrf && method !== 'GET' ? await this.csrfToken() : undefined;
     const h = { 'X-Forwarded-For': this.ip, ...headers };
     if (origin) h.Origin = origin;
     if (body !== undefined) h['Content-Type'] = 'application/json';
     if (this.cookies.size) h.Cookie = this.cookieHeader();
-    if (csrf && this.csrf && method !== 'GET') h['X-CSRF-Token'] = this.csrf;
+    if (token) h['X-CSRF-Token'] = token;
     const res = await fetch(`${API}/api/v1${path}`, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body), redirect: 'manual' });
     for (const raw of res.headers.getSetCookie()) {
       const [pair] = raw.split(';');

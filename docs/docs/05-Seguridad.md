@@ -309,7 +309,7 @@ graph TD
 | Validación de entrada | Zod + DTO con `whitelist` y `forbidNonWhitelisted`, en el borde de cada servicio |
 | Codificación de salida | React por defecto; DOMPurify donde sea inevitable el HTML |
 | CSP con nonce | Nonce por petición, `strict-dynamic`, sin `unsafe-inline` |
-| CSRF | Cookies `SameSite=Lax` + token sincronizador en operaciones que cambian estado + validación de `Origin` |
+| CSRF | Cookies `SameSite=Lax` + token sincronizador en operaciones que cambian estado (HMAC de la semilla de la sesión, entregado por `GET /auth/csrf` y guardado solo en memoria) + validación de `Origin` |
 | Cabeceras de seguridad | Conjunto completo (ver [04-Stack-Tecnologico.md §8.1](04-Stack-Tecnologico.md)) |
 | Gestión de errores | Mensajes genéricos al cliente, detalle solo en el log con `traceId` |
 | Autorización | Guard global de denegación por defecto; política declarativa por caso de uso |
