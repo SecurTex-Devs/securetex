@@ -102,10 +102,19 @@ async function reviewHeaders() {
 }
 
 async function reviewLegalPages(page) {
+  const contactEmail = process.env.PUBLIC_SUPPORT_EMAIL;
   for (const [path, title] of [['/privacidad', 'Política de privacidad'], ['/terminos', 'Condiciones de uso']]) {
     const response = await page.goto(base + path);
     assert.equal(response.status(), 200, 'información pública sin iniciar sesión');
+    const initialHtml = await response.text();
+    assert.equal(/<a\b[^>]*\bhref="mailto:/i.test(initialHtml), false, `${path}: el correo no se entrega como enlace en el HTML inicial`);
+    assert.match(await response.headerValue('content-security-policy') ?? '', /'nonce-[^']+' 'strict-dynamic'/);
     await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
+    if (contactEmail) {
+      const contact = page.getByRole('link', { name: contactEmail, exact: true });
+      await expect(contact).toBeVisible();
+      await expect(contact).toHaveAttribute('href', `mailto:${contactEmail}`);
+    }
     assert.ok(await page.locator('article').innerText().then(text => text.length > 1500), 'contenido completo, no una página vacía');
     for (const colorScheme of ['light', 'dark']) {
       for (const width of [1440, 390]) {
