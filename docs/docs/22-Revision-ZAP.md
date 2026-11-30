@@ -60,6 +60,12 @@ Después de publicar `1ba0fb6` se recorrieron pasivamente ocho rutas públicas p
 
 El medio 10098 identifica `Access-Control-Allow-Origin: *` en el JavaScript público del desafío de Cloudflare. Los bajos describen `cf_clearance` con SameSite=None, cabeceras de recursos del desafío y números interpretados como fechas; no son respuestas privadas de SecureTex. Se conservan también sus observaciones de alcance de cookie y sesión. La [documentación de Cloudflare](https://developers.cloudflare.com/cloudflare-challenges/challenge-types/javascript-detections/) confirma que inyecta esos recursos y emite esa cookie. Se mantiene la protección del proveedor y se omiten los identificadores efímeros de sus desafíos al publicar las rutas.
 
+### HTML sin transformar por Cloudflare
+
+El gateway añade `no-transform` al `Cache-Control` de las respuestas HTML y conserva las demás directivas. Según la [documentación de Cloudflare](https://developers.cloudflare.com/cache/concepts/cache-control/), con esa directiva no se inyecta el script de JavaScript Detections. Tampoco se modifica el cuerpo, de modo que no hay beacon automático de Web Analytics ni reescritura del correo. Las páginas públicas dejan de cargar recursos `/cdn-cgi/`, que eran el origen de todas las alertas medias y bajas de la pasada de producción. Las respuestas que no son HTML conservan su `Cache-Control` sin cambios.
+
+En el plan gratuito, JavaScript Detections solo aporta señales: [según Cloudflare](https://developers.cloudflare.com/cloudflare-challenges/challenge-types/javascript-detections/), aplicar su resultado requiere reglas de Bot Management. Bot Fight Mode y la CSP con nonce siguen activos. Next.js comprime el HTML en el origen, porque Cloudflare no lo recomprime con `no-transform`.
+
 La primera prueba de PDF tras desplegar detectó un worker conservado por Cloudflare con cabeceras antiguas. Se renovó la caché de 128 URL exactas de recursos de SecureTex, sin purgar el resto de `dayle.dev`. Después se comprobó la nueva revisión y se repitieron renderizado, colaboración, compilación y descarga reales en escritorio y móvil.
 
 | Regla | Interpretación y evidencia |
