@@ -18,9 +18,14 @@ const LEVEL = {
 
 const ENGINE_NAME: Readonly<Record<string, string>> = { pdflatex: 'pdfLaTeX', xelatex: 'XeLaTeX', lualatex: 'LuaLaTeX' };
 
-/** Diagnósticos del registro REAL (servidor) en la forma de la lista; sin compilación real, los del navegador. */
-function diagnosticsOf(server: ServerCompile | null, quick: readonly Diagnostic[], mainFile: string, inProject: (f: string) => boolean): readonly Diagnostic[] {
-  if (!server) return quick;
+/**
+ * Diagnósticos del registro REAL (servidor) en la forma de la lista. Mientras
+ * no haya uno vigente (nunca se compiló en el servidor, hay otra compilación en
+ * curso o el registro es anterior a la última comprobación), los del navegador:
+ * así el panel nunca dice «sin errores» con un registro antiguo.
+ */
+function diagnosticsOf(server: ServerCompile | null, current: boolean, quick: readonly Diagnostic[], mainFile: string, inProject: (f: string) => boolean): readonly Diagnostic[] {
+  if (!server || !current) return quick;
   // Un error dentro de una clase de TeX Live (article.cls) no es un archivo del proyecto: se lleva al principal.
   return server.diagnostics.map((d) => ({ level: d.level, message: d.message, file: d.file && inProject(d.file) ? d.file : mainFile, line: d.line ?? 1, snippet: '' }));
 }
@@ -29,12 +34,15 @@ export function CompileLog({ engine }: { readonly engine: string }) {
   const t = getT('editor');
   const result = useEditor((s) => s.result);
   const server = useEditor((s) => s.server);
+  const serverAt = useEditor((s) => s.serverAt);
+  const pdfStatus = useEditor((s) => s.pdfStatus);
   const mainFile = useEditor((s) => s.mainFile);
   const entries = useEditor((s) => s.entries);
   const setLogOpen = useEditor((s) => s.setLogOpen);
   const jumpTo = useEditor((s) => s.jumpTo);
   if (!result && !server) return null;
-  const diagnostics = diagnosticsOf(server, result?.diagnostics ?? [], mainFile, (f) => f in entries);
+  const current = server !== null && pdfStatus !== 'running' && (serverAt ?? 0) >= (result?.finishedAt ?? 0);
+  const diagnostics = diagnosticsOf(server, current, result?.diagnostics ?? [], mainFile, (f) => f in entries);
   const counts = { error: 0, warning: 0, typesetting: 0 };
   for (const d of diagnostics) counts[d.level] += 1;
 
@@ -55,6 +63,7 @@ export function CompileLog({ engine }: { readonly engine: string }) {
           </div>
         </div>
         <Tabs.Content value="summary" className="min-h-0 flex-1 overflow-y-auto p-2.5">
+          {server && !current && <p className="px-2 pb-1.5 pt-1 text-xs text-fg-3">{t(pdfStatus === 'running' ? 'log.quickRunning' : 'log.quick')}</p>}
           {diagnostics.length === 0 ? <p className="px-2 py-3 text-[13px] text-fg-2">{t('log.clean')}</p> : (
             <ul className="grid gap-1.5">
               {diagnostics.map((d, i) => <DiagnosticRow key={i} d={d} onGo={() => jumpTo(d.file, d.line)} />)}
@@ -64,6 +73,7 @@ export function CompileLog({ engine }: { readonly engine: string }) {
         <Tabs.Content value="raw" className="min-h-0 flex-1 overflow-y-auto">
           {server ? (
             <>
+              {!current && <p className="px-4 pt-3 text-xs text-warn">{t('log.previous')}</p>}
               <p className="px-4 pt-3 text-xs text-fg-3">{t('log.real', { engine: ENGINE_NAME[server.engine] ?? engine, runs: server.runs, time: (server.durationMs / 1000).toFixed(1).replace('.', ',') })}</p>
               {/* Texto plano siempre: el registro contiene texto que el usuario controla. */}
               <pre className="whitespace-pre-wrap break-all p-4 font-mono text-[11.5px] leading-relaxed text-fg-2">{server.log}</pre>

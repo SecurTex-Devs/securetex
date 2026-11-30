@@ -77,6 +77,8 @@ interface EditorState {
   /** PDF verificado con Ed25519 (C4b); null si la última compilación no produjo uno. */
   pdf: Uint8Array | null;
   server: ServerCompile | null;
+  /** Cuándo llegó `server` (ms): el registro real solo vale si es posterior a la última comprobación rápida. */
+  serverAt: number | null;
   /** Mapa SyncTeX del PDF mostrado (firma verificada); null si la compilación no lo trajo. */
   synctex: SyncMap | null;
   /** SyncTeX directo sobre el PDF real: página y rectángulos que resaltar. */
@@ -165,6 +167,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   pdfError: null,
   pdf: null,
   server: null,
+  serverAt: null,
   synctex: null,
   pdfTarget: null,
   previewMode: 'pdf',
@@ -211,7 +214,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     set({
       projectId, collab, entries, readOnly, synced: false, connection: 'connecting', saveState: 'saved', files: {},
       mainFile: main, activeFile: main, openTabs: [main], status: 'idle', compileError: null, result: null, highlight: null, notice: null,
-      analysis: null, pdfStatus: 'idle', pdfError: null, pdf: null, server: null, synctex: null, pdfTarget: null, previewMode: 'pdf',
+      analysis: null, pdfStatus: 'idle', pdfError: null, pdf: null, server: null, serverAt: null, synctex: null, pdfTarget: null, previewMode: 'pdf',
     });
     collab.connect();
   },
@@ -332,6 +335,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       const failed = !pdf;
       set((s) => ({
         server: header,
+        serverAt: Date.now(),
         pdf: pdf ?? s.pdf,
         // El mapa va siempre con su PDF: si no llegó PDF nuevo, se conserva el par anterior.
         synctex: pdf ? synctex : s.synctex,

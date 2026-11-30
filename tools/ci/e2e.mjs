@@ -197,6 +197,29 @@ try {
   assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
   report(`PDF verificado y descargado (${pdf.length} bytes)`);
 
+  // Un entorno sin cerrar aparece en el registro en cuanto falla la comprobación rápida,
+  // sin mostrar como vigente el registro limpio de la compilación anterior.
+  const compileLog = pageA.getByRole('region', { name: 'Registro de compilación', exact: true });
+  await editorA.press('Control+End');
+  await pageA.keyboard.press('ArrowUp');
+  await pageA.keyboard.press('Home');
+  await pageA.keyboard.insertText('\\begin{quote}\n');
+  await pageA.getByRole('button', { name: 'Recompilar', exact: true }).click();
+  await expect(pageA.getByRole('status').filter({ hasText: 'Falló' })).toBeVisible();
+  assert.equal(await compileLog.getByText('Sin errores ni avisos', { exact: true }).count(), 0, 'el registro anterior no se presenta como vigente');
+  await expect(compileLog.getByText(/\\begin\{quote\}/).first()).toBeVisible();
+  await expect(compileLog.getByText(/LaTeX Error/).first()).toBeVisible({ timeout: 60_000 });
+  report('Un entorno sin cerrar aparece en el registro al instante y después con el error real de LaTeX');
+  await editorA.press('Control+End');
+  await pageA.keyboard.press('ArrowUp');
+  await pageA.keyboard.press('ArrowUp');
+  await pageA.keyboard.press('Home');
+  await pageA.keyboard.press('Shift+ArrowDown');
+  await pageA.keyboard.press('Delete');
+  await expect(editorA).not.toContainText('\\begin{quote}');
+  await pageA.getByRole('button', { name: 'Recompilar', exact: true }).click();
+  await pdfReady(pageA);
+
   await pageA.setViewportSize({ width: 390, height: 844 });
   const overflow = await pageA.evaluate(() => document.documentElement.scrollWidth > innerWidth);
   assert.equal(overflow, false, 'el editor no debe desbordar la pantalla móvil');
