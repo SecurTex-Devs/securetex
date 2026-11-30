@@ -8,6 +8,7 @@ import { Badge } from '@/shared/ui/badge';
 import { IconButton } from '@/shared/ui/button';
 import type { ServerCompile } from '../lib/compile-frame';
 import type { Diagnostic } from '../lib/diagnostics';
+import { readableLatexMessage } from '../lib/latex-messages';
 import { useEditor } from '../store';
 
 const LEVEL = {
@@ -27,7 +28,14 @@ const ENGINE_NAME: Readonly<Record<string, string>> = { pdflatex: 'pdfLaTeX', xe
 function diagnosticsOf(server: ServerCompile | null, current: boolean, quick: readonly Diagnostic[], mainFile: string, inProject: (f: string) => boolean): readonly Diagnostic[] {
   if (!server || !current) return quick;
   // Un error dentro de una clase de TeX Live (article.cls) no es un archivo del proyecto: se lleva al principal.
-  return server.diagnostics.map((d) => ({ level: d.level, message: d.message, file: d.file && inProject(d.file) ? d.file : mainFile, line: d.line ?? 1, snippet: '' }));
+  return server.diagnostics.map((d) => {
+    const readable = readableLatexMessage(d.message);
+    return {
+      level: d.level, message: readable.message, file: d.file && inProject(d.file) ? d.file : mainFile, line: d.line ?? 1, snippet: '',
+      ...(readable.original ? { original: readable.original } : {}),
+      ...(readable.hint ? { suggestion: readable.hint } : {}),
+    };
+  });
 }
 
 export function CompileLog({ engine }: { readonly engine: string }) {
@@ -99,8 +107,9 @@ function DiagnosticRow({ d, onGo }: { readonly d: Diagnostic; readonly onGo: () 
             <span className="text-[13px] font-medium text-fg">{d.message}</span>
             <span className="font-mono text-[11px] text-fg-3">{t('log.where', { file: d.file, line: d.line })}</span>
           </span>
-          <span className="mt-0.5 block truncate font-mono text-[12px] text-fg-2">{d.snippet}</span>
+          {d.snippet && <span className="mt-0.5 block truncate font-mono text-[12px] text-fg-2">{d.snippet}</span>}
           {d.suggestion && <span className="mt-1 block text-xs text-fg-2">{d.suggestion}</span>}
+          {d.original && <span className="mt-1 block truncate font-mono text-[11px] text-fg-3" title={d.original}>{d.original}</span>}
         </span>
       </button>
     </li>

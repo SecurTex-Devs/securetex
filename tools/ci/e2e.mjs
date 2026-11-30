@@ -185,6 +185,10 @@ try {
   await pageB.keyboard.insertText('% Respuesta desde Firefox\n');
   await expect(editorA).toContainText('Respuesta desde Firefox');
   report('Los cambios de la demo se sincronizan en ambas direcciones');
+  await expect(editorA.locator('[spellcheck="false"]', { hasText: '\\documentclass' }).first()).toBeAttached();
+  await expect(editorA.locator('[spellcheck="false"]', { hasText: 'a4paper' }).first()).toBeAttached();
+  assert.equal(await editorA.locator('[spellcheck="false"]', { hasText: 'Cambio compartido' }).count(), 0, 'el texto sigue revisándose');
+  report('El corrector del navegador revisa el texto y no los comandos de LaTeX');
   await screenshot(pageA, 'colaboracion.png');
   await pageA.getByRole('button', { name: 'Recompilar', exact: true }).click();
   await pdfReady(pageA);
@@ -208,8 +212,9 @@ try {
   await expect(pageA.getByRole('status').filter({ hasText: 'Falló' })).toBeVisible();
   assert.equal(await compileLog.getByText('Sin errores ni avisos', { exact: true }).count(), 0, 'el registro anterior no se presenta como vigente');
   await expect(compileLog.getByText(/\\begin\{quote\}/).first()).toBeVisible();
-  await expect(compileLog.getByText(/LaTeX Error/).first()).toBeVisible({ timeout: 60_000 });
-  report('Un entorno sin cerrar aparece en el registro al instante y después con el error real de LaTeX');
+  await expect(compileLog.getByText(/^\\begin\{quote\} de la línea \d+ se cerró con \\end\{document\}$/)).toBeVisible({ timeout: 60_000 });
+  await expect(compileLog.getByText(/^LaTeX Error: \\begin\{quote\} on input line \d+ ended by/)).toBeVisible();
+  report('Un entorno sin cerrar aparece en el registro al instante y después con el error real de LaTeX en español');
   await editorA.press('Control+End');
   await pageA.keyboard.press('ArrowUp');
   await pageA.keyboard.press('ArrowUp');
