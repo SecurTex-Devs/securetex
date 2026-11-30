@@ -3,6 +3,7 @@ import { getT } from '@/shared/i18n';
 import { safeUrl } from '@/shared/security/safe-url';
 import { ThemeToggle } from '@/shared/theme/theme-toggle';
 import { Logo } from '@/shared/ui/logo';
+import { SupportEmail } from './support-email';
 
 const SECTIONS = {
   privacy: [
@@ -41,7 +42,9 @@ export function LegalPage({ document }: { readonly document: keyof typeof SECTIO
             <p className="mt-3 text-[15px] leading-[1.8] text-fg-2">{t(body)}</p>
           </section>)}
         </div>
-        <p className="mt-6 break-words text-sm text-fg-2">{contact ? <><span className="font-medium text-fg">{t('contact.label')}: </span><a href={contact} className="rounded-sm text-brand underline underline-offset-4">{email}</a></> : t('contact.fallback')}</p>
+        <p className="mt-6 break-words text-sm text-fg-2">
+          {email && contact ? <SupportEmail email={email} href={contact} /> : t('contact.fallback')}
+        </p>
       </article>
     </main>
     <footer className="border-t border-line px-4 py-7 sm:px-7">
