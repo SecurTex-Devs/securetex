@@ -61,6 +61,8 @@ describe('Autenticación y sesión', () => {
       body: JSON.stringify({ email, password }),
     });
     const cookies = res.headers.getSetCookie();
+    assert.ok(cookies.length > 0 && cookies.every((c) => /HttpOnly/i.test(c)), 'ninguna cookie legible desde JavaScript');
+    assert.ok(!cookies.some((c) => /csrf/i.test(c)), 'el token CSRF no viaja en cookies');
     const access = cookies.find((c) => /stx_at=/.test(c));
     const refresh = cookies.find((c) => /stx_rt=/.test(c));
     assert.match(access, /HttpOnly/i);
@@ -75,6 +77,23 @@ describe('Autenticación y sesión', () => {
     assert.equal((await client.post('/projects', { name: 'x' }, { origin: 'https://evil.test' })).status, 403);
     assert.equal((await client.post('/projects', { name: 'x' }, { csrf: false })).status, 403);
     assert.equal((await client.post('/projects', { name: 'x' })).status, 201);
+  });
+
+  it('CSRF: el token se pide con sesión, es estable y no sirve en otra sesión', async () => {
+    assert.equal((await new Client().get('/auth/csrf')).status, 401);
+    const a = await verifiedUser('csrf-a');
+    const b = await verifiedUser('csrf-b');
+    const first = await a.client.get('/auth/csrf');
+    assert.equal(first.status, 200);
+    assert.match(first.body.csrfToken, /^[A-Za-z0-9_-]{43}$/);
+    assert.equal(first.headers.get('cache-control'), 'no-store');
+    assert.equal((await a.client.get('/auth/csrf')).body.csrfToken, first.body.csrfToken, 'mismo token en todas las pestañas');
+    const withToken = (token) => ({ csrf: false, headers: { 'X-CSRF-Token': token } });
+    const foreign = await b.client.post('/projects', { name: 'x' }, withToken(first.body.csrfToken));
+    assert.equal(foreign.status, 403);
+    assert.equal(foreign.body.code, 'csrf_token');
+    assert.equal((await a.client.post('/auth/refresh')).status, 200);
+    assert.equal((await a.client.post('/projects', { name: 'x' }, withToken(first.body.csrfToken))).status, 201, 'sigue valiendo tras rotar el refresh');
   });
 
   it('un JWT con alg none o manipulado no autentica', async () => {

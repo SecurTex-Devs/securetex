@@ -155,7 +155,7 @@ model UserIdentity {
 model Session {
   id             String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
   userId         String    @map("user_id") @db.Uuid
-  /// SECRET · SHA-256 del token CSRF sincronizador ligado a la sesión
+  /// SECRET · SHA-256 de la semilla CSRF de la sesión; el token es su HMAC con una clave del servidor
   csrfHash       Bytes     @map("csrf_hash")
   /// PII anonimizada · /24 en IPv4, /48 en IPv6
   ipPrefix       String    @map("ip_prefix")

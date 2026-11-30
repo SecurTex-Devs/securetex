@@ -10,14 +10,14 @@ import { SessionService } from '../../application/auth/sessions';
 import type { Actor, RequestMeta } from '../../application/request-meta';
 import { loadEnv } from '../../config/env';
 import { AUTH } from '../../domain/constants';
-import { DomainError } from '../../domain/errors';
+import { DomainError, UnauthorizedError } from '../../domain/errors';
 import {
   ChangePasswordDto, EmailDto, LoginDto, MfaVerifyDto, ReauthDto, RegisterDto, ResetPasswordDto, TokenDto, TotpCodeDto,
 } from './auth.dto';
 import { clearChallengeCookie, clearSessionCookies, COOKIES, setChallengeCookie, setSessionCookies } from './cookies';
 import {
-  ClosedSessionsDto, ElevationDto, LoginResponseDto, MfaStatusDto, ProvidersDto, RecoveryCodesDto, RedirectUrlDto, RetryAfterDto,
-  StatusResponseDto, TotpSetupDto,
+  ClosedSessionsDto, CsrfTokenDto, ElevationDto, LoginResponseDto, MfaStatusDto, ProvidersDto, RecoveryCodesDto, RedirectUrlDto,
+  RetryAfterDto, StatusResponseDto, TotpSetupDto,
 } from './responses.dto';
 import { CsrfExempt, CurrentActor, Meta, Policy, type SecuredRequest } from './security';
 
@@ -123,6 +123,19 @@ export class AuthController {
     await this.auth.logout(actor, meta);
     clearSessionCookies(reply);
     return { status: 'logged_out' };
+  }
+
+  @Get('csrf')
+  @AllowDemo()
+  @Policy('authenticated')
+  @ApiOperation({
+    summary: 'Token CSRF de la sesión actual',
+    description: 'Se envía en `X-CSRF-Token` en toda petición que cambia estado. Es estable durante la sesión; el cliente lo guarda solo en memoria.',
+  })
+  async csrf(@CurrentActor() actor: Actor): Promise<CsrfTokenDto> {
+    const csrfToken = await this.sessions.csrfTokenFor(actor.sessionId);
+    if (!csrfToken) throw new UnauthorizedError();
+    return { csrfToken };
   }
 
   @Post('logout-others')

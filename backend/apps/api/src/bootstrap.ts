@@ -61,7 +61,7 @@ export function buildOpenApi(app: INestApplication): OpenAPIObject {
     .setTitle('SecurTex API')
     .setDescription(
       'API REST de SecurTex · Sprint 1: identidad, sesiones, MFA, auditoría y proyectos.\n\n' +
-        'Autenticación por cookies HttpOnly. Toda petición que cambia estado exige `Origin` válido y, con sesión, la cabecera `X-CSRF-Token`.\n\n' +
+        'Autenticación por cookies HttpOnly. Toda petición que cambia estado exige `Origin` válido y, con sesión, la cabecera `X-CSRF-Token` que devuelve `GET /api/v1/auth/csrf`.\n\n' +
         'Errores en formato RFC 9457 (Problem Details).',
     )
     .setVersion('0.1.0')

@@ -13,20 +13,41 @@ import type { paths } from './generated';
  *  4. Errores · Problem Details → ApiError tipado
  *
  * Las credenciales viajan en cookies HttpOnly que este código no puede leer.
- * Ningún token se guarda en localStorage ni sessionStorage (T-A03).
+ * El token CSRF se pide a GET /auth/csrf y vive solo en memoria: ningún token
+ * se guarda en cookies legibles, localStorage ni sessionStorage (T-A03).
  */
 
-const CSRF_COOKIE_NAMES = ['__Host-stx_csrf', 'stx_csrf'];
 const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const NO_REFRESH_PATHS = ['/api/v1/auth/login', '/api/v1/auth/refresh', '/api/v1/auth/mfa/verify', '/api/v1/auth/register'];
+/** Endpoints que también se usan sin sesión: no se pide el token por adelantado. */
+const NO_SESSION_PATHS = new Set([
+  '/api/v1/auth/login', '/api/v1/auth/register', '/api/v1/auth/mfa/verify', '/api/v1/auth/verify-email',
+  '/api/v1/auth/password/forgot', '/api/v1/auth/password/reset', '/api/v1/auth/demo',
+]);
 
-function readCsrfToken(): string | null {
-  if (typeof document === 'undefined') return null;
-  for (const part of document.cookie.split('; ')) {
-    const eq = part.indexOf('=');
-    if (CSRF_COOKIE_NAMES.includes(part.slice(0, eq))) return decodeURIComponent(part.slice(eq + 1));
-  }
-  return null;
+let csrfToken: string | null = null;
+let csrfLoading: Promise<string | null> | null = null;
+
+/** Un único GET /auth/csrf en vuelo; sin sesión devuelve null. */
+function loadCsrfToken(): Promise<string | null> {
+  if (csrfToken) return Promise.resolve(csrfToken);
+  csrfLoading ??= fetch('/api/v1/auth/csrf', { credentials: 'same-origin', headers: { 'X-Request-Id': requestId() } })
+    .then(async (r) => (r.ok ? ((await r.json()) as { csrfToken?: string }).csrfToken ?? null : null))
+    .catch(() => null)
+    .then((token) => {
+      csrfToken = token;
+      return token;
+    })
+    .finally(() => {
+      csrfLoading = null;
+    });
+  return csrfLoading;
+}
+
+async function rejectedForCsrf(response: Response): Promise<boolean> {
+  if (response.status !== 403) return false;
+  const body = (await response.clone().json().catch(() => null)) as { code?: string } | null;
+  return body?.code === 'csrf_token';
 }
 
 function requestId(): string {
@@ -47,23 +68,32 @@ export function refreshSession(): Promise<boolean> {
   return refreshing;
 }
 
-function prepare(request: Request): Request {
+async function prepare(request: Request): Promise<Request> {
   const headers = new Headers(request.headers);
   headers.set('X-Request-Id', requestId());
   if (UNSAFE.has(request.method)) {
-    const csrf = readCsrfToken();
+    const csrf = csrfToken ?? (NO_SESSION_PATHS.has(new URL(request.url).pathname) ? null : await loadCsrfToken());
     if (csrf) headers.set('X-CSRF-Token', csrf);
   }
   return new Request(request, { headers, credentials: 'same-origin' });
 }
 
 async function sessionAwareFetch(input: Request): Promise<Response> {
-  const retry = input.clone();
-  let response = await fetch(prepare(input));
+  const sessionRetry = input.clone();
+  const csrfRetry = input.clone();
   const path = new URL(input.url).pathname;
+  let response = await fetch(await prepare(input));
   if (response.status === 401 && !NO_REFRESH_PATHS.includes(path)) {
-    if (await refreshSession()) response = await fetch(prepare(retry));
+    if (await refreshSession()) response = await fetch(await prepare(sessionRetry));
   }
+  if (!UNSAFE.has(input.method)) return response;
+  // Token de otra sesión (inicio de sesión en otra pestaña, demo…): se pide de nuevo y se repite UNA vez.
+  if (await rejectedForCsrf(response)) {
+    csrfToken = null;
+    if (await loadCsrfToken()) response = await fetch(await prepare(csrfRetry));
+  }
+  // Iniciar o cerrar sesión cambia la sesión y, con ella, el token.
+  if (response.ok && path.startsWith('/api/v1/auth/')) csrfToken = null;
   return response;
 }
 

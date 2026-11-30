@@ -13,6 +13,11 @@ export class LoginResponseDto {
   readonly status!: 'authenticated' | 'mfa_required';
 }
 
+export class CsrfTokenDto {
+  /** Token sincronizador de la sesión para la cabecera `X-CSRF-Token`. No se guarda en cookies ni en el almacenamiento del navegador. */
+  readonly csrfToken!: string;
+}
+
 export class RetryAfterDto {
   readonly retryAfterSeconds!: number;
 }
