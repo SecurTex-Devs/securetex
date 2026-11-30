@@ -31,6 +31,31 @@ La reserva permite los scripts propios que importa el worker de PDF.js; mantiene
 
 ## Observaciones revisadas
 
+### Banderas informativas de caché y tecnologías
+
+| Observación de ZAP | Evidencia comprobada |
+|---|---|
+| 10050-2 · Recuperado de la caché | `/_next/static/chunks/webpack-f8c86550e830932b.js` es el runtime público de Webpack. Respondió `200`, `CF-Cache-Status: HIT` y `Cache-Control: public, max-age=31536000, immutable`, sin `Set-Cookie`. La API respondió `401` con `Cache-Control: no-store` y sin `Age` a una petición sin sesión a `/api/v1/projects`. [Regla 10050-2](https://www.zaproxy.org/docs/alerts/10050-2/). |
+| 10004 · C3.js | Falso positivo. El patrón `scriptSrc` del complemento coincide con el sufijo `c3.js` del archivo generado `page-4a68e7a19d49e6c3.js` en `/plantillas/tesis-uta`. El recurso es un módulo de Webpack y C3.js no figura en las dependencias fijadas del frontend. [Detección de tecnologías](https://www.zaproxy.org/docs/desktop/addons/technology-detection/). |
+| 10004 · Cloudflare, Browser Insights, HSTS y HTTP/3 | La respuesta pública anuncia Cloudflare y HTTP/3 mediante `CF-Ray` y `Alt-Svc`. La portada incluye el script de métricas de Cloudflare y `/robots.txt` envía HSTS. |
+| 10004 · Lucide, Radix UI, Tailwind CSS y Priority Hints | Las tres bibliotecas figuran en el manifiesto del frontend. El HTML público incluye `fetchpriority`, el atributo que detecta Priority Hints. |
+
+Para exportar un informe de las alertas que requieren revisión, abre **Informe → Generar informe → Filtro** y desmarca **Informativo** en los niveles de riesgo. El filtro se aplica a la exportación y la sesión de ZAP conserva las observaciones originales. [Generación de informes de ZAP](https://www.zaproxy.org/docs/desktop/addons/report-generation/).
+
+### Cabeceras en la protección de correo de Cloudflare
+
+Una comprobación de producción del 30 de noviembre de 2026 confirmó CSP, `X-Content-Type-Options: nosniff` y HSTS en `/`, `/entrar`, `/privacidad`, `/terminos`, `/health` e `/icon.svg`. Las tres alertas de esta revisión aparecieron en respuestas del proveedor, que gestiona y sirve `/cdn-cgi/`. [Documentación del endpoint de Cloudflare](https://developers.cloudflare.com/fundamentals/reference/cdn-cgi-endpoint/).
+
+| Regla de ZAP | Recurso | Respuesta observada |
+|---|---|---|
+| 10038-1 · CSP ausente | `/cdn-cgi/l/email-protection` | 404 HTML sin CSP, con una referencia condicional al CSS de errores |
+| 10021 · `nosniff` ausente | `/cdn-cgi/styles/cf.errors.ie.css` | 200 CSS sin `X-Content-Type-Options` |
+| 10035-1 · HSTS ausente | `/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js` | 200 JavaScript sin HSTS |
+
+Cloudflare reescribía el enlace de soporte en las páginas legales e insertaba el decodificador sin el nonce de su CSP. El ajuste muestra el enlace `mailto:` cuando se activa React en el navegador. Si JavaScript está deshabilitado, el correo se puede copiar desde un campo de solo lectura. La CSP con nonce y los controles de Cloudflare siguen activos. [Documentación de ofuscación de correo](https://developers.cloudflare.com/waf/tools/scrape-shield/email-address-obfuscation/).
+
+Para verificar el despliegue, abre `/privacidad` y `/terminos` en una sesión nueva de ZAP y revisa pasivamente el HTML y las solicitudes. Comprueba que el correo sigue disponible como enlace y que el HTML legal dejó de referenciar `/cdn-cgi/l/email-protection` y `email-decode.min.js`. Las peticiones directas a esas URL pueden seguir generando alertas del proveedor. Conserva esas observaciones si el informe abarca la infraestructura pública completa.
+
 Después de publicar `1ba0fb6` se recorrieron pasivamente ocho rutas públicas por HTTPS, sin ataques activos ni sesión de cuenta. La [pasada de producción](security/zap/revision-produccion-pasiva.json) conserva **230 instancias** de la API de alertas y **12 tipos**: cero altos, uno medio, cinco bajos y seis informativos. Todos los medios y bajos de esta pasada corresponden a respuestas `/cdn-cgi/` de Cloudflare; los recursos de la aplicación solo generaron informativos. Esto no sustituye la pasada activa local ni acredita cero alertas.
 
 El medio 10098 identifica `Access-Control-Allow-Origin: *` en el JavaScript público del desafío de Cloudflare. Los bajos describen `cf_clearance` con SameSite=None, cabeceras de recursos del desafío y números interpretados como fechas; no son respuestas privadas de SecureTex. Se conservan también sus observaciones de alcance de cookie y sesión. La [documentación de Cloudflare](https://developers.cloudflare.com/cloudflare-challenges/challenge-types/javascript-detections/) confirma que inyecta esos recursos y emite esa cookie. Se mantiene la protección del proveedor y se omiten los identificadores efímeros de sus desafíos al publicar las rutas.
