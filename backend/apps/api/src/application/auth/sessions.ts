@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { User } from '@prisma/client';
+import { createHmac, hkdfSync } from 'node:crypto';
 import { loadEnv } from '../../config/env';
 import { DEMO, demoProjectId, isDemoEmail } from '../../domain/demo';
 import { AUTH } from '../../domain/constants';
@@ -13,6 +14,7 @@ import {
   formatCompositeToken,
   parseCompositeToken,
   randomSecret,
+  safeEqual,
   secretMatches,
   sha256,
 } from '../../infrastructure/security/tokens';
@@ -24,7 +26,6 @@ export interface IssuedSession {
   readonly sessionId: string;
   readonly accessToken: string;
   readonly refreshToken: string;
-  readonly csrfToken: string;
   readonly remember: boolean;
   readonly expiresAt: Date;
 }
@@ -42,11 +43,17 @@ export type RevokeReason =
  * · Cada inicio de sesión crea identificadores nuevos (sin fijación, T-A04).
  * · El refresh token rota en cada uso; ver de nuevo uno ya rotado revoca la
  *   sesión entera y alerta (RS-002, RS-003, T-A12).
- * · El token CSRF sincronizador queda ligado a la sesión.
+ * · El token CSRF sincronizador queda ligado a la sesión y nunca viaja en
+ *   una cookie: el cliente lo pide a GET /auth/csrf y lo guarda en memoria.
  * · La revocación es inmediata: cada petición comprueba la sesión en BD.
  */
 @Injectable()
 export class SessionService {
+  /** Clave HMAC de los tokens CSRF, derivada de DATA_MASTER_KEY con su propio contexto. */
+  private readonly csrfKey = Buffer.from(
+    hkdfSync('sha256', Buffer.from(loadEnv().DATA_MASTER_KEY, 'base64'), Buffer.alloc(0), Buffer.from('securtex/csrf/v1', 'utf8'), 32),
+  );
+
   constructor(
     private readonly db: Databases,
     private readonly tokens: AccessTokenService,
@@ -60,7 +67,6 @@ export class SessionService {
     const demo = demoProjectId(authMethod) !== null;
     if (demo) remember = false;
     const ttl = demo ? DEMO.SESSION_TTL_MS : remember ? AUTH.SESSION_REMEMBER_TTL_MS : AUTH.SESSION_DEFAULT_TTL_MS;
-    const csrfToken = randomSecret();
     const uaHash = hashUserAgent(meta.userAgent);
     const [knownDevice, anyBefore] = await Promise.all([
       this.db.identity.session.count({ where: { userId: user.id, userAgentHash: uaHash } }),
@@ -70,7 +76,8 @@ export class SessionService {
       .create({
         data: {
           userId: user.id,
-          csrfHash: sha256(csrfToken),
+          // Semilla CSRF de la sesión: el token se deriva de ella (csrfTokenFor) y no se entrega en el inicio de sesión.
+          csrfHash: sha256(randomSecret()),
           ipPrefix: this.cipher.encrypt(anonymizeIp(meta.ip), FIELD.sessionIp),
           userAgentHash: uaHash,
           deviceLabel: this.cipher.encrypt(deviceLabel(meta.userAgent), FIELD.sessionDevice),
@@ -88,7 +95,7 @@ export class SessionService {
     const accessToken = await this.tokens.issue({ userId: user.id, sessionId: session.id });
     // Primer acceso desde este navegador (y no es la primera sesión de la cuenta): se avisa al titular.
     if (!demo && knownDevice === 0 && anyBefore > 0) await this.notifyNewDevice(user.id, deviceLabel(meta.userAgent));
-    return { sessionId: session.id, accessToken, refreshToken, csrfToken, remember, expiresAt: session.expiresAt };
+    return { sessionId: session.id, accessToken, refreshToken, remember, expiresAt: session.expiresAt };
   }
 
   /**
@@ -122,7 +129,7 @@ export class SessionService {
   }
 
   /** Rota el refresh token. Lanza 401 si no es válido; revoca la familia si se reutiliza. */
-  async rotate(rawRefresh: string | undefined, meta: RequestMeta): Promise<Omit<IssuedSession, 'csrfToken'>> {
+  async rotate(rawRefresh: string | undefined, meta: RequestMeta): Promise<IssuedSession> {
     const parsed = parseCompositeToken(rawRefresh);
     if (!parsed) throw new UnauthorizedError('refresh_invalid');
     const row = await this.db.identity.refreshToken.findUnique({ where: { id: parsed.id }, include: { session: true } });
@@ -210,10 +217,21 @@ export class SessionService {
     return s !== null && s.userId === userId && !s.revokedAt && s.expiresAt > now && s.idleExpiresAt > now && s.user.status !== 'suspended' && s.user.status !== 'deleted';
   }
 
+  /**
+   * Token CSRF sincronizador: HMAC de la semilla aleatoria de la sesión con una
+   * clave del servidor. Es estable mientras dura la sesión (todas las pestañas
+   * usan el mismo) y la base de datos solo guarda el hash de la semilla, así que
+   * un volcado no permite fabricar tokens válidos.
+   */
+  async csrfTokenFor(sessionId: string): Promise<string | null> {
+    const session = await this.db.identity.session.findUnique({ where: { id: sessionId }, select: { csrfHash: true } });
+    return session ? createHmac('sha256', this.csrfKey).update(session.csrfHash).digest('base64url') : null;
+  }
+
   async verifyCsrf(sessionId: string, token: string | undefined): Promise<boolean> {
     if (!token) return false;
-    const session = await this.db.identity.session.findUnique({ where: { id: sessionId }, select: { csrfHash: true } });
-    return session !== null && secretMatches(token, session.csrfHash);
+    const expected = await this.csrfTokenFor(sessionId);
+    return expected !== null && safeEqual(Buffer.from(token, 'utf8'), Buffer.from(expected, 'utf8'));
   }
 
   async elevate(sessionId: string): Promise<Date> {
