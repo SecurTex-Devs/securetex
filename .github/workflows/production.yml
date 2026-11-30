@@ -103,6 +103,7 @@ jobs:
         env:
           API_INTERNAL_URL: http://localhost:4000
           COLLAB_PUBLIC_PORT: '4000'
+          PUBLIC_SUPPORT_EMAIL: soporte@example.com
         run: |
           docker compose restart api
           docker compose up --detach --wait --wait-timeout 120 api

@@ -60,13 +60,19 @@ Después de publicar `1ba0fb6` se recorrieron pasivamente ocho rutas públicas p
 
 El medio 10098 identifica `Access-Control-Allow-Origin: *` en el JavaScript público del desafío de Cloudflare. Los bajos describen `cf_clearance` con SameSite=None, cabeceras de recursos del desafío y números interpretados como fechas; no son respuestas privadas de SecureTex. Se conservan también sus observaciones de alcance de cookie y sesión. La [documentación de Cloudflare](https://developers.cloudflare.com/cloudflare-challenges/challenge-types/javascript-detections/) confirma que inyecta esos recursos y emite esa cookie. Se mantiene la protección del proveedor y se omiten los identificadores efímeros de sus desafíos al publicar las rutas.
 
+### HTML sin transformar por Cloudflare
+
+El gateway añade `no-transform` al `Cache-Control` de las respuestas HTML y conserva las demás directivas. Según la [documentación de Cloudflare](https://developers.cloudflare.com/cache/concepts/cache-control/), con esa directiva no se inyecta el script de JavaScript Detections. Tampoco se modifica el cuerpo, de modo que no hay beacon automático de Web Analytics ni reescritura del correo. Las páginas públicas dejan de cargar recursos `/cdn-cgi/`, que eran el origen de todas las alertas medias y bajas de la pasada de producción. Las respuestas que no son HTML conservan su `Cache-Control` sin cambios.
+
+En el plan gratuito, JavaScript Detections solo aporta señales: [según Cloudflare](https://developers.cloudflare.com/cloudflare-challenges/challenge-types/javascript-detections/), aplicar su resultado requiere reglas de Bot Management. Bot Fight Mode y la CSP con nonce siguen activos. Next.js comprime el HTML en el origen, porque Cloudflare no lo recomprime con `no-transform`.
+
 La primera prueba de PDF tras desplegar detectó un worker conservado por Cloudflare con cabeceras antiguas. Se renovó la caché de 128 URL exactas de recursos de SecureTex, sin purgar el resto de `dayle.dev`. Después se comprobó la nueva revisión y se repitieron renderizado, colaboración, compilación y descarga reales en escritorio y móvil.
 
 | Regla | Interpretación y evidencia |
 |---|---|
 | 43 · Source Code Disclosure, alto | La evidencia de ZAP es una comparación heurística de respuestas del parámetro `url`, no código fuente recuperado. La reproducción directa no confirmó la divulgación. Se conserva su severidad original y se registra el endurecimiento; no se declara resuelto mediante otra pasada completa de ZAP. |
 | 40025-2 · Proxy Disclosure, medio | Detecta componentes proxy por diferencias ante TRACE, TRACK y OPTIONS. La aplicación usa nginx y un BFF de forma deliberada. No se acreditó un proxy abierto, reflexión de credenciales ni omisión de autorización. Se mantiene la observación y su riesgo de identificación de infraestructura. |
-| 10010 · Cookie sin HttpOnly | Se refiere a `__Host-stx_csrf`, que el cliente debe leer para enviar `X-CSRF-Token`. No autentica por sí sola; su hash está ligado a la sesión y se valida en el servidor. Las cookies de acceso y refresco sí son HttpOnly. Cambiar la cookie CSRF a HttpOnly rompería el mecanismo existente. |
+| 10010 · Cookie sin HttpOnly | Se refería a `__Host-stx_csrf`, que el cliente leía para enviar `X-CSRF-Token`. **Corregido:** esa cookie se retiró. El token es un HMAC de la semilla aleatoria de la sesión, se obtiene con `GET /api/v1/auth/csrf` y el cliente lo guarda solo en memoria. Ahora todas las cookies son HttpOnly. |
 | 90027 · Cookie Slack | El arnés de sesión reemplazaba la cabecera Cookie para mantener el acceso durante el fuzzing; interfiere con una regla que intenta quitar cookies. Una prueba directa sin ZAP confirmó acceso válido 200, cookie de acceso alterada 401 y CSRF incorrecto o ausente 403/403. Esta prueba local adicional no equivale a repetir la regla completa. |
 | 10015 · Revisar caché | La evidencia de las respuestas privadas es `no-store`, establecido por la API. Se conserva y se comprueba; la observación no acredita que se estén almacenando documentos. |
 | 10049-1, 10049-2 y 10049-3 | Clasifican contenido no almacenable, almacenable que requiere revalidación y contenido cacheable. Los archivos públicos y los datos privados requieren políticas distintas. |
@@ -74,7 +80,7 @@ La primera prueba de PDF tras desplegar detectó un worker conservado por Cloudf
 | 10111 y 10112 · Autenticación y sesión identificadas | Identifican el acceso y las cookies; no describen por sí solas una vulnerabilidad. |
 | 10104 · User Agent Fuzzer | Registra variaciones según el agente de usuario; por sí sola no demuestra una omisión de permisos. La regla agotó su plazo en esta pasada. |
 
-El conteo bruto y los estados de ejecución se publican tal como se midieron en el JSON. La clasificación contextual de la cookie CSRF se documenta; no se elimina la alerta del informe ni se desactiva la regla para conseguir un cero visual.
+El conteo bruto y los estados de ejecución se publican tal como se midieron en el JSON. La alerta de la cookie CSRF se resolvió retirando la cookie; no se eliminó del informe ni se desactivó la regla para conseguir un cero visual.
 
 Referencias: [clasificación de caché en ZAP](https://www.zaproxy.org/docs/alerts/10049/), [revisión de caché](https://www.zaproxy.org/docs/alerts/10015/), [cookie HttpOnly](https://www.zaproxy.org/docs/alerts/10010/), [prevención CSRF de OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html), [cookies implementadas](https://github.com/SecurTex-Devs/securetex/blob/a6b81c9ab961b5f2c9eb063ec1a1af08128d6f65/backend/apps/api/src/presentation/http/cookies.ts).
 

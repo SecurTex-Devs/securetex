@@ -3,10 +3,10 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirro
 import { bracketMatching, foldGutter, HighlightStyle, indentOnInput, StreamLanguage, syntaxHighlighting } from '@codemirror/language';
 import { stex } from '@codemirror/legacy-modes/mode/stex';
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
-import { EditorSelection, EditorState, type Extension } from '@codemirror/state';
+import { EditorSelection, EditorState, RangeSetBuilder, type Extension } from '@codemirror/state';
 import {
-  drawSelection, dropCursor, EditorView, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars,
-  keymap, lineNumbers, rectangularSelection,
+  Decoration, drawSelection, dropCursor, EditorView, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars,
+  keymap, lineNumbers, rectangularSelection, ViewPlugin, type DecorationSet, type ViewUpdate,
 } from '@codemirror/view';
 import { tags as t } from '@lezer/highlight';
 import { yUndoManagerKeymap } from 'y-codemirror.next';
@@ -92,6 +92,92 @@ function latexCompletions(data: CompletionData) {
   };
 }
 
+// ─────────────────────────── Corrector ortográfico ───────────────────────────
+
+/**
+ * Comandos cuyos argumentos son nombres técnicos y no texto: cuántos argumentos
+ * entre llaves se excluyen del corrector (Infinity: todos los seguidos). Los
+ * opcionales entre corchetes de estos comandos se excluyen siempre.
+ */
+const TECHNICAL_ARGS: Readonly<Record<string, number>> = {
+  begin: Infinity, end: 1, documentclass: Infinity, usepackage: Infinity, RequirePackage: Infinity,
+  label: 1, ref: 1, eqref: 1, pageref: 1, autoref: 1, nameref: 1, cref: 1, Cref: 1,
+  cite: Infinity, citep: Infinity, citet: Infinity, nocite: 1, citeauthor: 1, citeyear: 1,
+  input: 1, include: 1, includegraphics: Infinity, graphicspath: 1, bibliography: 1, bibliographystyle: 1, addbibresource: Infinity,
+  url: 1, href: 1, textcolor: 1, color: 1, colorbox: 1, pagecolor: 1, definecolor: Infinity, hypersetup: 1, geometry: 1,
+  setlength: Infinity, addtolength: Infinity, vspace: 1, 'vspace*': 1, hspace: 1, 'hspace*': 1,
+  newcommand: 1, renewcommand: 1, providecommand: 1, newenvironment: 1, renewenvironment: 1,
+  pagestyle: 1, thispagestyle: 1, setcounter: Infinity, addtocounter: Infinity, newcounter: 1,
+  usetikzlibrary: 1, lstset: 1, setmainfont: Infinity, setsansfont: Infinity, setmonofont: Infinity,
+  '\\': 0,
+};
+
+/** Posición del cierre del grupo que abre en `from`, o -1 si continúa en otra línea. */
+function groupEnd(text: string, from: number): number {
+  const open = text[from];
+  const close = open === '[' ? ']' : '}';
+  let depth = 0;
+  for (let i = from; i < text.length; i += 1) {
+    const c = text[i];
+    if (c === '\\') { i += 1; continue; }
+    if (c === open) depth += 1;
+    else if (c === close && --depth === 0) return i;
+  }
+  return -1;
+}
+
+/** Tramos de una línea que no son texto: comandos y los argumentos técnicos de TECHNICAL_ARGS. */
+export function technicalRanges(text: string): Array<readonly [number, number]> {
+  const out: Array<readonly [number, number]> = [];
+  const command = /\\([A-Za-z@]+\*?|.)/g;
+  for (let m = command.exec(text); m; m = command.exec(text)) {
+    let end = m.index + m[0].length;
+    let remaining = TECHNICAL_ARGS[m[1] ?? ''] ?? -1;
+    if (remaining >= 0) {
+      while (end < text.length && (text[end] === '[' || (text[end] === '{' && remaining > 0))) {
+        if (text[end] === '{') remaining -= 1;
+        const close = groupEnd(text, end);
+        end = close < 0 ? text.length : close + 1;
+      }
+      command.lastIndex = end;
+    }
+    out.push([m.index, end]);
+  }
+  return out;
+}
+
+const noSpellcheck = Decoration.mark({ attributes: { spellcheck: 'false' } });
+
+function spellcheckScope(view: EditorView): DecorationSet {
+  const builder = new RangeSetBuilder<Decoration>();
+  let lastLine = 0;
+  for (const { from, to } of view.visibleRanges) {
+    for (let pos = from; pos <= to;) {
+      const line = view.state.doc.lineAt(pos);
+      if (line.number > lastLine) {
+        for (const [a, b] of technicalRanges(line.text)) builder.add(line.from + a, line.from + b, noSpellcheck);
+        lastLine = line.number;
+      }
+      pos = line.to + 1;
+    }
+  }
+  return builder.finish();
+}
+
+/**
+ * El corrector del navegador revisa el texto, no el código: los comandos y sus
+ * argumentos técnicos llevan spellcheck="false" y no se subrayan.
+ */
+export const latexSpellcheckScope = ViewPlugin.fromClass(class {
+  decorations: DecorationSet;
+  constructor(view: EditorView) {
+    this.decorations = spellcheckScope(view);
+  }
+  update(update: ViewUpdate) {
+    if (update.docChanged || update.viewportChanged) this.decorations = spellcheckScope(update.view);
+  }
+}, { decorations: (plugin) => plugin.decorations });
+
 // ─────────────────────────── Comandos de formato ───────────────────────────
 
 export function wrapSelection(view: EditorView, before: string, after: string, placeholder = ''): boolean {
@@ -143,6 +229,7 @@ export function baseExtensions(o: SetupOptions): Extension[] {
     indentOnInput(),
     StreamLanguage.define(stex),
     syntaxHighlighting(latexHighlight),
+    latexSpellcheckScope,
     bracketMatching(),
     o.prefs.autoclose ? closeBrackets() : [],
     o.prefs.autocomplete ? autocompletion({ override: [latexCompletions(o.completion)], icons: false }) : [],

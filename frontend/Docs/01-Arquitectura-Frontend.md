@@ -157,7 +157,7 @@ Nunca se escriben tipos de la API a mano. Si el backend cambia el contrato y el 
 | Interceptor | Función |
 |---|---|
 | Sesión | Envía la cookie; ante 401 intenta refrescar una vez y, si falla, redirige a login |
-| CSRF | Añade el token sincronizador en toda petición que cambia estado |
+| CSRF | Añade el token sincronizador en toda petición que cambia estado; lo obtiene de `GET /auth/csrf` y lo guarda solo en memoria |
 | Correlación | Genera y propaga `X-Request-Id` |
 | Errores | Convierte Problem Details (RFC 9457) en errores tipados de la aplicación |
 | Reintentos | Solo en peticiones idempotentes, con retroceso exponencial |

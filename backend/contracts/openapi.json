@@ -252,6 +252,29 @@
         ]
       }
     },
+    "/api/v1/auth/csrf": {
+      "get": {
+        "description": "Se envía en `X-CSRF-Token` en toda petición que cambia estado. Es estable durante la sesión; el cliente lo guarda solo en memoria.",
+        "operationId": "Auth_csrf",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CsrfTokenDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Token CSRF de la sesión actual",
+        "tags": [
+          "Autenticación"
+        ]
+      }
+    },
     "/api/v1/auth/logout-others": {
       "post": {
         "description": "Requiere reautenticación reciente.",
@@ -2516,7 +2539,7 @@
   },
   "info": {
     "title": "SecurTex API",
-    "description": "API REST de SecurTex · Sprint 1: identidad, sesiones, MFA, auditoría y proyectos.\n\nAutenticación por cookies HttpOnly. Toda petición que cambia estado exige `Origin` válido y, con sesión, la cabecera `X-CSRF-Token`.\n\nErrores en formato RFC 9457 (Problem Details).",
+    "description": "API REST de SecurTex · Sprint 1: identidad, sesiones, MFA, auditoría y proyectos.\n\nAutenticación por cookies HttpOnly. Toda petición que cambia estado exige `Origin` válido y, con sesión, la cabecera `X-CSRF-Token` que devuelve `GET /api/v1/auth/csrf`.\n\nErrores en formato RFC 9457 (Problem Details).",
     "version": "0.1.0",
     "contact": {}
   },
@@ -2698,6 +2721,18 @@
         "required": [
           "kind",
           "code"
+        ]
+      },
+      "CsrfTokenDto": {
+        "type": "object",
+        "properties": {
+          "csrfToken": {
+            "type": "string",
+            "description": "Token sincronizador de la sesión para la cabecera `X-CSRF-Token`. No se guarda en cookies ni en el almacenamiento del navegador."
+          }
+        },
+        "required": [
+          "csrfToken"
         ]
       },
       "ClosedSessionsDto": {

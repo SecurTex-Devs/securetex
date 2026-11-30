@@ -9,6 +9,8 @@ export interface Diagnostic {
   readonly line: number;
   readonly snippet: string;
   readonly suggestion?: string;
+  /** Mensaje original de TeX cuando `message` es su traducción. */
+  readonly original?: string;
 }
 
 /** Índice de comandos conocidos (F-254: empezar por una lista fija de los más usados). */

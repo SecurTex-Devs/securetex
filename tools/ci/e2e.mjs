@@ -103,6 +103,7 @@ async function reviewHeaders() {
 
 async function reviewLegalPages(page) {
   const contactEmail = process.env.PUBLIC_SUPPORT_EMAIL;
+  assert.ok(contactEmail || process.env.CI !== 'true', 'CI define PUBLIC_SUPPORT_EMAIL para comprobar el enlace de soporte');
   for (const [path, title] of [['/privacidad', 'Política de privacidad'], ['/terminos', 'Condiciones de uso']]) {
     const response = await page.goto(base + path);
     assert.equal(response.status(), 200, 'información pública sin iniciar sesión');
@@ -111,6 +112,7 @@ async function reviewLegalPages(page) {
     assert.match(await response.headerValue('content-security-policy') ?? '', /'nonce-[^']+' 'strict-dynamic'/);
     await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
     if (contactEmail) {
+      assert.ok(initialHtml.includes(`value="${contactEmail}"`), `${path}: el correo se puede copiar sin JavaScript`);
       const contact = page.getByRole('link', { name: contactEmail, exact: true });
       await expect(contact).toBeVisible();
       await expect(contact).toHaveAttribute('href', `mailto:${contactEmail}`);
@@ -183,6 +185,10 @@ try {
   await pageB.keyboard.insertText('% Respuesta desde Firefox\n');
   await expect(editorA).toContainText('Respuesta desde Firefox');
   report('Los cambios de la demo se sincronizan en ambas direcciones');
+  await expect(editorA.locator('[spellcheck="false"]', { hasText: '\\documentclass' }).first()).toBeAttached();
+  await expect(editorA.locator('[spellcheck="false"]', { hasText: 'a4paper' }).first()).toBeAttached();
+  assert.equal(await editorA.locator('[spellcheck="false"]', { hasText: 'Cambio compartido' }).count(), 0, 'el texto sigue revisándose');
+  report('El corrector del navegador revisa el texto y no los comandos de LaTeX');
   await screenshot(pageA, 'colaboracion.png');
   await pageA.getByRole('button', { name: 'Recompilar', exact: true }).click();
   await pdfReady(pageA);
@@ -194,6 +200,30 @@ try {
   const pdf = await readFile(path);
   assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
   report(`PDF verificado y descargado (${pdf.length} bytes)`);
+
+  // Un entorno sin cerrar aparece en el registro en cuanto falla la comprobación rápida,
+  // sin mostrar como vigente el registro limpio de la compilación anterior.
+  // Se edita haciendo clic en líneas cortas: con ajuste de línea, las flechas se mueven por filas visuales.
+  const compileLog = pageA.getByRole('region', { name: 'Registro de compilación', exact: true });
+  await editorA.locator('.cm-line', { hasText: /^\\begin\{document\}$/ }).click();
+  await pageA.keyboard.press('End');
+  await pageA.keyboard.insertText('\n\\begin{quote}');
+  await pageA.getByRole('button', { name: 'Recompilar', exact: true }).click();
+  await expect(pageA.getByRole('status').filter({ hasText: 'Falló' })).toBeVisible();
+  assert.equal(await compileLog.getByText('Sin errores ni avisos', { exact: true }).count(), 0, 'el registro anterior no se presenta como vigente');
+  await expect(compileLog.getByText(/\\begin\{quote\}/).first()).toBeVisible();
+  await expect(compileLog.getByText(/^\\begin\{quote\} de la línea \d+ se cerró con \\end\{document\}$/)).toBeVisible({ timeout: 60_000 });
+  await expect(compileLog.getByText(/^LaTeX Error: \\begin\{quote\} on input line \d+ ended by/)).toBeVisible();
+  report('Un entorno sin cerrar aparece en el registro al instante y después con el error real de LaTeX en español');
+  await editorA.locator('.cm-line', { hasText: /^\\begin\{quote\}$/ }).click();
+  await pageA.keyboard.press('End');
+  await pageA.keyboard.press('Shift+Home');
+  await pageA.keyboard.press('Backspace');
+  await pageA.keyboard.press('Backspace');
+  await expect(editorA).not.toContainText('\\begin{quote}');
+  await expect(editorA.locator('.cm-line', { hasText: /^\\begin\{document\}$/ })).toHaveCount(1);
+  await pageA.getByRole('button', { name: 'Recompilar', exact: true }).click();
+  await pdfReady(pageA);
 
   await pageA.setViewportSize({ width: 390, height: 844 });
   const overflow = await pageA.evaluate(() => document.documentElement.scrollWidth > innerWidth);
