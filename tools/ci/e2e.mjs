@@ -103,6 +103,7 @@ async function reviewHeaders() {
 
 async function reviewLegalPages(page) {
   const contactEmail = process.env.PUBLIC_SUPPORT_EMAIL;
+  assert.ok(contactEmail || process.env.CI !== 'true', 'CI define PUBLIC_SUPPORT_EMAIL para comprobar el enlace de soporte');
   for (const [path, title] of [['/privacidad', 'Política de privacidad'], ['/terminos', 'Condiciones de uso']]) {
     const response = await page.goto(base + path);
     assert.equal(response.status(), 200, 'información pública sin iniciar sesión');
@@ -111,6 +112,7 @@ async function reviewLegalPages(page) {
     assert.match(await response.headerValue('content-security-policy') ?? '', /'nonce-[^']+' 'strict-dynamic'/);
     await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
     if (contactEmail) {
+      assert.ok(initialHtml.includes(`value="${contactEmail}"`), `${path}: el correo se puede copiar sin JavaScript`);
       const contact = page.getByRole('link', { name: contactEmail, exact: true });
       await expect(contact).toBeVisible();
       await expect(contact).toHaveAttribute('href', `mailto:${contactEmail}`);
