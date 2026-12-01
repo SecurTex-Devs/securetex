@@ -59,7 +59,7 @@ export function ProviderButtons() {
         );
         return on ? <div key={p.id}>{button}</div> : (
           <Tooltip key={p.id} content={t('login.providerOff')}>
-            <span tabIndex={0} className="block rounded-[var(--radius-control)]">
+            <span tabIndex={0} className="block rounded-[var(--radius-control)]">{/* NOSONAR: enfocable para que el motivo del botón deshabilitado llegue también por teclado. */}
               {button}
               <span id={`${p.id}-off`} className="sr-only">{t('login.providerOff')}</span>
             </span>

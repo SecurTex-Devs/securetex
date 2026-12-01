@@ -32,7 +32,7 @@ export function PdfControls() {
       )}
       {pdf && mode === 'pdf' && pdfStatus !== 'running' && (
         <Tooltip content={t('pdf.signedHint')}>
-          <span className="hidden items-center gap-1 text-[11px] text-ok xl:flex" tabIndex={0}>
+          <span className="hidden items-center gap-1 text-[11px] text-ok xl:flex" tabIndex={0}>{/* NOSONAR: enfocable para leer la explicación de la firma con teclado. */}
             <FileCheck2 className="size-3.5" strokeWidth={1.75} aria-hidden="true" />{t('pdf.signed')}
           </span>
         </Tooltip>

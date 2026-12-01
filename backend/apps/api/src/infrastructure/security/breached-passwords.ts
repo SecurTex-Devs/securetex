@@ -25,7 +25,7 @@ export class BreachedPasswordChecker {
 
   async isBreached(password: string): Promise<boolean> {
     if (!this.enabled) return false;
-    const digest = createHash('sha1').update(password, 'utf8').digest('hex').toUpperCase();
+    const digest = createHash('sha1').update(password, 'utf8').digest('hex').toUpperCase(); // NOSONAR: lo exige el k-anonimato de Pwned Passwords; solo viajan 5 caracteres y no se guarda.
     const prefix = digest.slice(0, 5);
     const suffix = digest.slice(5);
     try {

@@ -47,7 +47,7 @@ export function OtpInput({ value, onChange, label, invalid, disabled, autoFocus,
           ref={(el) => { refs.current[i] = el; }}
           value={d}
           disabled={disabled}
-          autoFocus={autoFocus && i === 0}
+          autoFocus={autoFocus && i === 0} // NOSONAR: el foco pasa al código justo después de pedir el segundo factor.
           inputMode="numeric"
           autoComplete={i === 0 ? 'one-time-code' : 'off'}
           aria-label={`${label} · ${i + 1}`}
