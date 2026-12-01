@@ -1,7 +1,7 @@
 'use client';
 
 import { Link2 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { isApiError } from '@/shared/api/errors';
 import { useCreateShareLink, useRegenerateShareLink, useRevokeShareLink, useShareLink } from '@/shared/api/projects';
 import type { InvitableRole, ShareLink } from '@/shared/api/types';
@@ -73,13 +73,23 @@ function NewLinkForm({ busy, onCreate }: { readonly busy: boolean; readonly onCr
     <>
       <p className="text-[13px] leading-relaxed text-fg-2">{t('link.description')}</p>
       <div className="grid gap-2 sm:grid-cols-3">
-        <Select label={t('link.role')} value={role} onValueChange={setRole} options={ROLES.map((r) => ({ value: r, label: c(`roles.${r}`), hint: c(`roles.${r}.hint`) }))} />
-        <Select label={t('link.expiry')} value={expiry} onValueChange={setExpiry} options={EXPIRY.map((v) => ({ value: v, label: t(`link.expiry.${v}`) }))} />
-        <Select label={t('link.uses')} value={uses} onValueChange={setUses} options={USES.map((v) => ({ value: v, label: t(`link.uses.${v}`) }))} />
+        <Labeled text={t('link.role')}><Select label={t('link.role')} value={role} onValueChange={setRole} options={ROLES.map((r) => ({ value: r, label: c(`roles.${r}`), hint: c(`roles.${r}.hint`) }))} /></Labeled>
+        <Labeled text={t('link.expiry')}><Select label={t('link.expiry')} value={expiry} onValueChange={setExpiry} options={EXPIRY.map((v) => ({ value: v, label: t(`link.expiry.${v}`) }))} /></Labeled>
+        <Labeled text={t('link.uses')}><Select label={t('link.uses')} value={uses} onValueChange={setUses} options={USES.map((v) => ({ value: v, label: t(`link.uses.${v}`) }))} /></Labeled>
       </div>
       {role === 'editor' && <Notice tone="warn">{t('link.editorWarning')}</Notice>}
       <div><Button variant="primary" loading={busy} onClick={submit}>{t('link.create')}</Button></div>
     </>
+  );
+}
+
+/** Rótulo visible; el selector ya lleva el mismo texto como nombre accesible. */
+function Labeled({ text, children }: { readonly text: string; readonly children: ReactNode }) {
+  return (
+    <div>
+      <span aria-hidden="true" className="mb-1 block text-xs font-medium text-fg-3">{text}</span>
+      {children}
+    </div>
   );
 }
 
