@@ -247,7 +247,8 @@ function synctexInputs(dir, projectPaths) {
     if (path.startsWith(prefix)) path = path.slice(prefix.length);
     else if (path.startsWith('/')) return;
     path = posix.normalize(path);
-    if (!projectPaths.has(path) || safeRelativePath(path) !== path) return;
+    // safeRelativePath devuelve la ruta sin cambios o null: null descarta la entrada.
+    if (!projectPaths.has(path) || safeRelativePath(path) === null) return;
     if (!index.has(path)) { index.set(path, files.length); files.push(path); }
     tags.set(Number(m[1]), index.get(path));
   };
