@@ -144,6 +144,67 @@ async function reviewLegalPages(page) {
   report('Privacidad y condiciones públicas, con contenido y accesibles en cuatro variantes cada una');
 }
 
+/**
+ * Enlace de compartición con dos navegadores (CU-14 flujo 3a, T-P02). El
+ * propietario (Chromium, en su proyecto) crea un enlace de Revisor; otra cuenta
+ * verificada (Firefox) lo abre sin sesión, inicia sesión sin perder el enlace y
+ * entra con ese rol; tras revocarlo, el enlace ya no sirve y quien entró sigue.
+ */
+async function reviewShareLink(owner, guestPage) {
+  const projectUrl = owner.url();
+  const projectId = projectUrl.split('/proyecto/')[1];
+  await owner.keyboard.press('Escape');
+  await owner.getByRole('button', { name: 'Compartir', exact: true }).click();
+  const dialog = owner.getByRole('dialog');
+  await dialog.getByRole('combobox', { name: 'Rol del enlace', exact: true }).click();
+  await owner.getByRole('option', { name: /^Revisor/ }).click();
+  await dialog.getByRole('button', { name: 'Crear enlace', exact: true }).click();
+  const field = dialog.getByRole('textbox', { name: 'Enlace para compartir', exact: true });
+  await expect(field).toHaveValue(/\/unirse#token=[A-Za-z0-9_-]{43}$/);
+  const issued = new URL(await field.inputValue());
+  assert.equal(issued.search, '', 'el token nunca va en la query');
+  const joinUrl = `${base}${issued.pathname}${issued.hash}`;
+  await expect(dialog.getByText('Entra como Revisor', { exact: true })).toBeVisible();
+  const listing = JSON.stringify(await (await owner.request.get(`${base}/api/v1/projects/${projectId}/share-link`)).json());
+  assert.equal(listing.includes(issued.hash.slice('#token='.length)), false, 'la consulta del enlace no devuelve el token');
+  await screenshot(owner, 'enlace-compartir.png');
+  report('El propietario crea un enlace de Revisor que solo se muestra al crearlo, con el token en el fragmento');
+
+  // La demo no puede unirse; la página borra el token de la barra de direcciones.
+  await guestPage.goto(joinUrl);
+  await expect(guestPage.getByText('La demo no puede unirse a proyectos.', { exact: false })).toBeVisible();
+  await expect.poll(() => guestPage.evaluate(() => location.href), { message: 'el token se borra de la barra de direcciones' }).toBe(`${base}/unirse`);
+  const unirse = await fetch(`${base}/unirse`);
+  assert.equal(unirse.headers.get('referrer-policy'), 'no-referrer');
+
+  const guest = await verifiedUser('enlace-e2e');
+  await guestPage.context().clearCookies();
+  // Como quien abre el enlace desde el correo o un chat: una carga nueva, no un cambio de fragmento.
+  await guestPage.goto('about:blank');
+  await guestPage.goto(joinUrl);
+  await expect.poll(() => guestPage.evaluate(() => location.href), { message: 'el token se borra de la barra de direcciones' }).toBe(`${base}/unirse`);
+  await guestPage.getByRole('main').getByRole('link', { name: 'Iniciar sesión', exact: true }).click();
+  await guestPage.getByLabel('Correo', { exact: true }).fill(guest.email);
+  await guestPage.getByLabel('Contraseña', { exact: true }).fill(guest.password);
+  await guestPage.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await guestPage.waitForURL('**/unirse');
+  await guestPage.getByRole('button', { name: 'Unirme al proyecto', exact: true }).click();
+  await guestPage.waitForURL(projectUrl);
+  const joined = await (await guestPage.request.get(`${base}/api/v1/projects/${projectId}`)).json();
+  assert.equal(joined.role, 'reviewer');
+  await expect(guestPage.getByText('Solo lectura', { exact: true }).first()).toBeVisible();
+  report('Otra cuenta verificada abre el enlace en Firefox, inicia sesión sin perderlo y entra como Revisora');
+
+  await dialog.getByRole('button', { name: 'Revocar enlace', exact: true }).click();
+  await expect(dialog.getByRole('button', { name: 'Crear enlace', exact: true })).toBeVisible();
+  await guestPage.goto('about:blank');
+  await guestPage.goto(joinUrl);
+  await guestPage.getByRole('button', { name: 'Unirme al proyecto', exact: true }).click();
+  await expect(guestPage.getByText('Este enlace ya no sirve', { exact: true })).toBeVisible();
+  assert.equal((await guestPage.request.get(`${base}/api/v1/projects/${projectId}`)).status(), 200, 'revocar el enlace no expulsa a quien ya entró');
+  report('Tras revocarlo, el enlace ya no sirve y quien entró sigue en Colaboradores');
+}
+
 try {
   await reviewHeaders();
   await reviewLegalPages(pageA);
@@ -262,6 +323,7 @@ try {
     await pageA.getByRole('button', { name: 'Opciones de compilación', exact: true }).click();
     await expect(pageA.getByRole('switch', { name: 'Autocompilación', exact: true })).toBeChecked();
     report('La cuenta normal recupera creación de proyectos, compartir y autocompilación al salir de la demo');
+    await reviewShareLink(pageA, pageB);
   }
   await writeFile(new URL('resultados.json', output), JSON.stringify({ production: base.startsWith('https:'), checks, openedMs, browsers: [a.version(), b.version()] }, null, 2));
 } catch (error) {

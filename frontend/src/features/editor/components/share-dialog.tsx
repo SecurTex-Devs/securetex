@@ -15,11 +15,13 @@ import { Input } from '@/shared/ui/field';
 import { Notice } from '@/shared/ui/notice';
 import { ErrorState, Skeleton } from '@/shared/ui/states';
 import { toast } from '@/shared/ui/toast';
+import { ShareLinkSection } from './share-link-section';
 
 const ROLES: readonly InvitableRole[] = ['editor', 'reviewer', 'viewer'];
 
 /**
- * P-24 · compartir. Conectado a la API real: invitar, cambiar rol, revocar.
+ * P-24 · compartir. Conectado a la API real: invitar, cambiar rol, revocar
+ * y, para el propietario, el enlace de compartición (F-054, F-055).
  * El rol «owner» no aparece como opción ni la API lo acepta (T-A11).
  */
 export function ShareDialog({ project, open, onOpenChange }: { readonly project: Project; readonly open: boolean; readonly onOpenChange: (o: boolean) => void }) {
@@ -94,6 +96,8 @@ export function ShareDialog({ project, open, onOpenChange }: { readonly project:
           ))}
         </ul>
       )}
+
+      {isOwner && <ShareLinkSection projectId={project.id} />}
 
       <p className="mt-5 flex items-start gap-2 text-xs leading-relaxed text-fg-3">
         <ShieldCheck className="mt-px size-3.5 shrink-0 text-sec" strokeWidth={1.75} aria-hidden="true" />

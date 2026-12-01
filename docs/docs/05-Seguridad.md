@@ -215,7 +215,7 @@ graph TD
 | ID | STRIDE | Amenaza | P | I | Riesgo | Controles |
 |---|---|---|---|---|---|---|
 | T-P01 | E | **IDOR**: acceder a `/api/v1/projects/{id}` de otro usuario | 5 | 4 | **20** | Autorización en el caso de uso + **RLS en PostgreSQL** + UUIDv7 no adivinable + pruebas automatizadas de acceso cruzado |
-| T-P02 | E | Escalada horizontal por enlace de compartición adivinado | 3 | 4 | 12 | Token de 256 bits · almacenado hasheado · revocable · no aparece en logs ni en `Referer` |
+| T-P02 | E | Escalada horizontal por enlace de compartición adivinado o filtrado | 3 | 4 | 12 | Token de 256 bits del CSPRNG, guardado como SHA-256 y mostrado una sola vez · viaja en el fragmento `#token=` y en el cuerpo del canje, nunca en la query, los registros ni el `Referer` (`Referrer-Policy: no-referrer` en `/unirse`) · la API no puede leer `token_hash` (permisos de columna) · revocable y regenerable por el propietario · caducidad máxima de 30 días y límite de usos opcionales · canje validado por PostgreSQL con la fila bloqueada (`share_link_claim`) · cuenta verificada, sin demo · mismo 404 para inexistente, revocado, caducado o agotado · límite de 10 canjes por minuto · eventos `project.share_link.created`, `revoked`, `redeemed` y `rejected` |
 | T-P03 | E | Un lector escribe manipulando el cliente | 4 | 4 | **16** | Autorización en el servidor en REST **y en WebSocket**; el rol nunca se toma del cliente |
 | T-P04 | T | Un revocado sigue editando por el socket abierto | 4 | 4 | **16** | Revalidación de permisos cada 60 s + evento de revocación que cierra la conexión |
 | T-P05 | I | Fuga de contenido a través del historial tras revocar el acceso | 3 | 4 | 12 | El historial aplica el mismo control de acceso que el proyecto |

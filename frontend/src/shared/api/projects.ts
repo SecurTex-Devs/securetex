@@ -25,6 +25,7 @@ export const projectKeys = {
   list: (p: ProjectListParams) => ['projects', 'list', p] as const,
   detail: (id: string) => ['projects', id] as const,
   members: (id: string) => ['projects', id, 'members'] as const,
+  shareLink: (id: string) => ['projects', id, 'share-link'] as const,
   tags: ['tags'] as const,
   invitations: ['invitations'] as const,
 };
@@ -238,6 +239,56 @@ export function useRevokeMember(id: string) {
   const invalidate = useMembersInvalidate(id);
   return useMutation({
     mutationFn: (userId: string) => unwrap(api.DELETE('/api/v1/projects/{projectId}/members/{userId}', { params: { path: { projectId: id, userId } } })),
+    onSuccess: invalidate,
+  });
+}
+
+// ─────────────────────────── Enlace de compartición ───────────────────────────
+// El token solo llega en la respuesta de crear o regenerar: se queda en la
+// memoria del componente que lo muestra y nunca en la caché ni en el almacenamiento.
+
+export function useShareLink(id: string, enabled = true) {
+  return useQuery({
+    queryKey: projectKeys.shareLink(id),
+    queryFn: () => unwrap(api.GET('/api/v1/projects/{projectId}/share-link', { params: { path: { projectId: id } } })),
+    enabled,
+  });
+}
+
+function useShareLinkInvalidate(id: string) {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: projectKeys.shareLink(id) });
+}
+
+export function useCreateShareLink(id: string) {
+  const invalidate = useShareLinkInvalidate(id);
+  return useMutation({
+    mutationFn: (body: Schemas['CreateShareLinkDto']) => unwrap(api.POST('/api/v1/projects/{projectId}/share-link', { params: { path: { projectId: id } }, body })),
+    onSuccess: invalidate,
+  });
+}
+
+export function useRegenerateShareLink(id: string) {
+  const invalidate = useShareLinkInvalidate(id);
+  return useMutation({
+    mutationFn: () => unwrap(api.POST('/api/v1/projects/{projectId}/share-link/regenerate', { params: { path: { projectId: id } } })),
+    onSuccess: invalidate,
+  });
+}
+
+export function useRevokeShareLink(id: string) {
+  const invalidate = useShareLinkInvalidate(id);
+  return useMutation({
+    mutationFn: () => unwrap(api.DELETE('/api/v1/projects/{projectId}/share-link', { params: { path: { projectId: id } } })),
+    onSuccess: invalidate,
+  });
+}
+
+/** El token viaja en el cuerpo de un POST, nunca en la URL (T-P02). */
+export function useRedeemShareLink() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (token: string) => unwrap(api.POST('/api/v1/share-links/redeem', { body: { token } })),
     onSuccess: invalidate,
   });
 }

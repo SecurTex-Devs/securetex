@@ -1,4 +1,5 @@
-import { ArrayMaxSize, IsArray, IsIn, IsOptional, IsString, IsUUID, Length, MaxLength } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min } from 'class-validator';
+import { SHARE_LINKS } from '../../domain/constants';
 import { TEMPLATE_IDS, type TemplateId } from '../../domain/templates';
 import { INVITABLE_ROLES, type InvitableRole } from '../../domain/values';
 
@@ -59,6 +60,27 @@ export class InviteMemberDto {
 export class ChangeRoleDto {
   @IsIn(INVITABLE_ROLES)
   readonly role!: InvitableRole;
+}
+
+/** Ajustes del enlace de compartición (F-054). Sin proyecto ni creador en el cuerpo: salen de la ruta y de la sesión. */
+export class CreateShareLinkDto {
+  /** Rol con el que entra quien canjea el enlace. `owner` no es asignable (T-A11). */
+  @IsIn(INVITABLE_ROLES, { message: 'Elige Lector, Revisor o Editor.' })
+  readonly role!: InvitableRole;
+
+  /** Días hasta que caduca. Sin valor, no caduca. */
+  @IsOptional() @IsInt() @Min(1) @Max(SHARE_LINKS.MAX_TTL_DAYS)
+  readonly expiresInDays?: number;
+
+  /** Número máximo de personas que pueden unirse con él. Sin valor, no tiene límite. */
+  @IsOptional() @IsInt() @Min(1) @Max(SHARE_LINKS.MAX_USES)
+  readonly maxUses?: number;
+}
+
+export class RedeemShareLinkDto {
+  /** Token del fragmento `#token=` del enlace. Viaja en el cuerpo, nunca en la URL (T-P02). */
+  @IsString() @Matches(/^[A-Za-z0-9_-]{43}$/, { message: 'El enlace no es válido.' })
+  readonly token!: string;
 }
 
 export class CreateTagDto {
