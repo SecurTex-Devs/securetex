@@ -284,7 +284,9 @@ export class InviteMemberDto {
 | `GET` | `/projects/:id/word-count` | Contador de palabras | Lector |
 | `GET`/`POST`/`DELETE` | `/projects/:id/members` | Gestión de colaboradores | Propietario |
 | `PATCH` | `/projects/:id/members/:userId` | Cambiar rol | Propietario |
-| `GET`/`POST`/`DELETE` | `/projects/:id/share-links` | Enlaces de compartición | Propietario |
+| `GET`/`POST`/`DELETE` | `/projects/:id/share-link` | Estado, creación y revocación del enlace de compartición. `POST` devuelve el enlace con el token en el fragmento, una sola vez | Propietario |
+| `POST` | `/projects/:id/share-link/regenerate` | Mismos ajustes, token nuevo; el anterior deja de servir | Propietario |
+| `POST` | `/share-links/redeem` | Unirse con el token del enlace (en el cuerpo). Cuenta verificada, sin demo, 10 por minuto; 404 uniforme si no sirve | Usuario |
 | `POST` | `/projects/:id/publish-pdf` | Publicar enlace público del PDF | Propietario |
 | `GET`/`POST`/`DELETE` | `/tags` y `/projects/:id/tags` | Etiquetas | Usuario |
 | `POST` | `/invitations/:token/accept` · `/decline` | Responder a una invitación | Usuario |

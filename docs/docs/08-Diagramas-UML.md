@@ -212,9 +212,12 @@ classDiagram
     class ShareLink {
         +ShareLinkId id
         -TokenHash tokenHash
-        +ShareAccess accessLevel
+        +ProjectRole role
         +DateTime expiresAt
-        +validate(token) boolean
+        +int maxUses
+        +int useCount
+        +status() ShareLinkStatus
+        +claim(token) boolean
         +revoke() void
     }
 
