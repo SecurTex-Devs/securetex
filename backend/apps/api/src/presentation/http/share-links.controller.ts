@@ -31,7 +31,7 @@ export class ShareLinksController {
 
   @Post(':projectId/share-link')
   @Policy('authenticated')
-  @Throttle({ default: { limit: 10, ttl: MINUTE } })
+  @Throttle({ default: { limit: 30, ttl: 10 * MINUTE } })
   @ApiOperation({ summary: 'Crear el enlace de compartición', description: 'Solo el propietario. Revoca el anterior. El token se muestra una sola vez, en el fragmento de `url`.' })
   async create(@Param('projectId', uuid) id: string, @Body() dto: CreateShareLinkDto, @CurrentActor() actor: Actor, @Meta() meta: RequestMeta): Promise<CreatedShareLinkDto> {
     return this.links.create(actor, id, {
@@ -44,7 +44,7 @@ export class ShareLinksController {
   @Post(':projectId/share-link/regenerate')
   @HttpCode(200)
   @Policy('authenticated')
-  @Throttle({ default: { limit: 10, ttl: MINUTE } })
+  @Throttle({ default: { limit: 30, ttl: 10 * MINUTE } })
   @ApiOperation({ summary: 'Regenerar el enlace de compartición', description: 'Mismos ajustes, token nuevo; el anterior deja de servir. Quien ya se unió sigue en el proyecto.' })
   async regenerate(@Param('projectId', uuid) id: string, @CurrentActor() actor: Actor, @Meta() meta: RequestMeta): Promise<CreatedShareLinkDto> {
     return this.links.regenerate(actor, id, meta);
