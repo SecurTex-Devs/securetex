@@ -13,6 +13,28 @@ const PRIVATE_PREFIXES = ['/proyectos', '/proyecto/', '/ajustes', '/admin', '/pl
 const SESSION_COOKIES = ['stx_at', 'stx_rt', '__Host-stx_at', '__Secure-stx_rt'];
 /** Páginas que reciben un token en el fragmento: no deben filtrar nada por Referer. */
 const NO_REFERRER_PATHS = ['/verificar', '/nueva-contrasena'];
+/** Cabeceras de reescritura de ruta que respetan algunos proxies: ninguna capa de SecurTex las usa. */
+const REWRITE_HEADERS = ['x-original-url', 'x-rewrite-url'];
+/** Tamaños por defecto de next/image (deviceSizes + imageSizes). El optimizador solo sirve /landing/**. */
+const IMAGE_WIDTHS = new Set([16, 32, 48, 64, 96, 128, 256, 384, 640, 750, 828, 1080, 1200, 1920, 2048, 3840]);
+const LANDING_IMAGE = /^\/landing\/(?:[\w-]+\/)*[\w.-]+\.(?:avif|gif|jpe?g|png|svg|webp)$/;
+
+function rejected(body: string): NextResponse {
+  return new NextResponse(body, { status: 400, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+}
+
+/**
+ * El optimizador de Next responde mensajes distintos según el motivo del rechazo
+ * («invalid», «not allowed», ancho no admitido…), lo que revela qué admite. Toda
+ * petición que no sea una imagen de la portada con un tamaño válido recibe la misma respuesta.
+ */
+function allowedImage(params: URLSearchParams): boolean {
+  const urls = params.getAll('url');
+  const url = urls[0] ?? '';
+  const quality = params.get('q') ?? '';
+  return urls.length === 1 && LANDING_IMAGE.test(url) && !url.includes('..')
+    && IMAGE_WIDTHS.has(Number(params.get('w'))) && /^\d{1,3}$/.test(quality) && Number(quality) >= 1 && Number(quality) <= 100;
+}
 
 /**
  * Origen del WebSocket de colaboración: el MISMO host con el que se abrió la
@@ -50,6 +72,9 @@ function contentSecurityPolicy(nonce: string, dev: boolean, collab: string): str
 export function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
+  if (REWRITE_HEADERS.some((h) => request.headers.has(h))) return rejected('Petición no admitida.');
+  if (pathname === '/_next/image') return allowedImage(request.nextUrl.searchParams) ? NextResponse.next() : rejected('Imagen no disponible.');
+
   const isPrivate = PRIVATE_PREFIXES.some((p) => pathname === p.replace(/\/$/, '') || pathname.startsWith(p));
   const hasSession = SESSION_COOKIES.some((c) => request.cookies.has(c));
   if (isPrivate && !hasSession) {
@@ -76,5 +101,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: [{ source: '/((?!api/|_next/static|_next/image|favicon.ico|icon.svg).*)' }],
+  matcher: [{ source: '/((?!api/|_next/static|favicon.ico|icon.svg).*)' }],
 };
