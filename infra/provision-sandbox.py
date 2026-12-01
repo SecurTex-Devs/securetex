@@ -21,7 +21,7 @@ host_key = Path('/etc/ssh/ssh_host_ed25519_key.pub').read_text().split()
 assert host_key[0] == 'ssh-ed25519'
 hosts = 'securetex-host ' + ' '.join(host_key[:2])
 os.umask(0o077)
-with tempfile.TemporaryDirectory(prefix='securetex-sandbox-', dir='/dev/shm') as temporary:
+with tempfile.TemporaryDirectory(prefix='securetex-sandbox-', dir='/dev/shm') as temporary:  # NOSONAR: directorio 0700 con nombre aleatorio y umask 077; la clave solo vive en RAM.
     key = Path(temporary) / 'key'
     subprocess.run(['ssh-keygen', '-q', '-t', 'ed25519', '-N', '', '-f', str(key), '-C', 'securetex-sandbox'], check=True)
     encoded = base64.b64encode(key.read_bytes()).decode('ascii')

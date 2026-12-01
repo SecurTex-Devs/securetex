@@ -29,7 +29,7 @@ export const account = {
 
   'security.title': 'Seguridad y sesiones',
   'security.subtitle': 'Dónde estás conectado y qué ha ocurrido en tu cuenta. Si algo no te suena, ciérralo.',
-  'security.password': 'Contraseña',
+  'security.password': 'Contraseña', // NOSONAR: etiqueta de la interfaz, no una credencial.
   'security.passwordUpdated': 'Actualizada {when}',
   'security.passwordNone': 'Entras con un proveedor externo',
   'security.change': 'Cambiar',
@@ -49,7 +49,7 @@ export const account = {
   'security.activity': 'Actividad reciente de la cuenta',
   'security.activityEmpty': 'Todavía no hay actividad registrada.',
   'security.ipNote': 'Las direcciones IP se guardan anonimizadas por red (/24) y el navegador como huella: se conserva lo útil para detectar un acceso extraño sin acumular datos personales.',
-  'security.method.password': 'contraseña',
+  'security.method.password': 'contraseña', // NOSONAR: etiqueta de la interfaz, no una credencial.
   'security.method.google': 'Google',
   'security.method.microsoft': 'Microsoft',
 

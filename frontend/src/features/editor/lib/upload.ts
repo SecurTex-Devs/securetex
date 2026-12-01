@@ -13,12 +13,21 @@ export function uploadPath(fileName: string, folder: string): string | null {
   if (dot <= 0) return null;
   const ext = fileName.slice(dot + 1).toLowerCase();
   if (!(UPLOAD_EXTENSIONS as readonly string[]).includes(ext)) return null;
-  const stem = fileName.slice(0, dot)
+  const slug = fileName.slice(0, dot)
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
-    .slice(0, 60) || 'figura';
-  const dir = folder.replace(/^\/+|\/+$/g, '');
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const stem = trimChar(slug, '-').slice(0, 60) || 'figura';
+  const dir = trimChar(folder, '/');
   return `${dir ? `${dir}/` : ''}${stem}.${ext}`;
+}
+
+/** Quita `ch` al principio y al final, en tiempo lineal. */
+function trimChar(value: string, ch: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && value[start] === ch) start += 1;
+  while (end > start && value[end - 1] === ch) end -= 1;
+  return value.slice(start, end);
 }
 
 export function base64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
