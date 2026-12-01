@@ -40,21 +40,35 @@ Fuera del número quedan el frontend (lo prueba el E2E de navegadores, que no mi
 
 Las dos transformaciones no son idénticas. Tras emparejar, las líneas coinciden exactamente; quedan 7 ramas y 3 sentencias que solo existen en un origen (un ternario encadenado y un `else if` que esbuild y tsc sitúan en líneas contiguas). Esas pocas cuentan una vez en cada origen, así que como mucho bajan un poco el porcentaje de ramas; nunca lo suben.
 
+### Medición
+
+Pila aislada con el mismo procedimiento que CI: las 10 suites de `test/security` (83 pruebas, ninguna omitida) y 22 volcados (dos por proceso: al recibir la señal y al terminar Nest). Porcentajes sobre todo `backend/apps/api/src`:
+
+| Origen | Líneas | Sentencias | Ramas | Funciones |
+|---|---|---|---|---|
+| Unitarias | 17,5 % (458/2623) | 17,7 % (548/3096) | 21,1 % (332/1575) | 15,6 % (107/686) |
+| Casos de abuso | 71,4 % (1874/2623) | 66,5 % (2062/3099) | 58,1 % (919/1582) | 74,1 % (508/686) |
+| Unión | 74,3 % (1949/2623) | 70,5 % (2184/3099) | 65,7 % (1039/1582) | 75,9 % (521/686) |
+
+En SonarQube, con esa unión y sin `src/scripts`: 77,5 % de líneas (2016/2602) y 67,8 % de condiciones (1039/1533), es decir, 73,9 % de cobertura, frente al 19,4 % de solo las unitarias (18,0 % de líneas y 21,8 % de condiciones). `src/main.ts`, que ahora se mide, aporta 13 líneas y 6 condiciones; sin él la cifra sería 73,8 %.
+
+Antes de emparejar así, una fusión directa con `istanbul-lib-coverage` daba un 83 % de líneas: contaba 515 líneas de imports, exports y decoradores que vitest no considera ejecutables y casi duplicaba ramas y funciones. Esa cifra estaba inflada y se descartó.
+
 ## Resultado
 
-| Medida | Primer análisis (`fa68530`) | Tras las correcciones |
-|---|---|---|
-| Quality gate | Aprobado | Aprobado |
-| Bugs · fiabilidad | 10 · D | 0 · A |
-| Vulnerabilidades · seguridad | 17 · D | 0 · A |
-| Code smells · mantenibilidad | 10 · A | 0 · A |
-| Security hotspots pendientes | 0 | 0 |
-| Duplicación | 0,0 % | 0,0 % |
-| Cobertura de unitarias del backend | 18,7 % | 19,4 % |
+| Medida | Primer análisis (`fa68530`) | Tras las correcciones | Con los casos de abuso |
+|---|---|---|---|
+| Quality gate | Aprobado | Aprobado | Aprobado |
+| Bugs · fiabilidad | 10 · D | 0 · A | 0 · A |
+| Vulnerabilidades · seguridad | 17 · D | 0 · A | 0 · A |
+| Code smells · mantenibilidad | 10 · A | 0 · A | 0 · A |
+| Security hotspots pendientes | 0 | 0 | 0 |
+| Duplicación | 0,0 % | 0,0 % | 0,0 % |
+| Cobertura | 18,7 % (unitarias) | 19,4 % (unitarias) | 73,9 % (unión) |
 
 El quality gate de un primer análisis solo evalúa código nuevo, así que se revisaron todas las incidencias del código completo, no solo el gate.
 
-Esos dos análisis solo contaban la cobertura de las pruebas unitarias del backend. Desde que CI mide también la del servidor durante los casos de abuso (ver [Cobertura](#cobertura)), la cifra de SonarQube es la de la unión.
+Los dos primeros análisis solo contaban la cobertura de las pruebas unitarias del backend; el tercero lee la unión con los casos de abuso (ver [Cobertura](#cobertura)).
 
 ## Correcciones
 
