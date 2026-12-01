@@ -1,4 +1,4 @@
-import { FILES, PASSWORD, PROJECTS } from './constants';
+import { FILES, PASSWORD, PROJECTS, SHARE_LINKS } from './constants';
 import { ValidationError } from './errors';
 
 /**
@@ -108,6 +108,50 @@ export class ProjectName {
 export const INVITABLE_ROLES = ['editor', 'reviewer', 'viewer'] as const;
 export type InvitableRole = (typeof INVITABLE_ROLES)[number];
 export type ProjectRole = 'owner' | InvitableRole;
+
+/**
+ * Token de un enlace de compartición: 256 bits del CSPRNG en base64url (43
+ * caracteres). Si existe una instancia, el formato es válido; que el enlace
+ * exista y siga vigente lo decide PostgreSQL al canjearlo.
+ */
+export class ShareToken {
+  private constructor(private readonly value: string) {}
+
+  static of(raw: string): ShareToken {
+    if (!/^[A-Za-z0-9_-]{43}$/.test(raw)) throw new ValidationError({ token: 'El enlace no es válido.' });
+    return new ShareToken(raw);
+  }
+
+  toString(): string {
+    return this.value;
+  }
+}
+
+/** Ajustes de un enlace: rol (nunca owner, T-A11), caducidad y límite de usos opcionales. */
+export class ShareLinkSettings {
+  private constructor(
+    readonly role: InvitableRole,
+    readonly expiresInDays: number | null,
+    readonly maxUses: number | null,
+  ) {}
+
+  static of(raw: { readonly role: string; readonly expiresInDays?: number | null; readonly maxUses?: number | null }): ShareLinkSettings {
+    if (!(INVITABLE_ROLES as readonly string[]).includes(raw.role)) throw new ValidationError({ role: 'Elige Lector, Revisor o Editor.' });
+    const days = raw.expiresInDays ?? null;
+    if (days !== null && (!Number.isInteger(days) || days < 1 || days > SHARE_LINKS.MAX_TTL_DAYS)) {
+      throw new ValidationError({ expiresInDays: `Elige entre 1 y ${SHARE_LINKS.MAX_TTL_DAYS} días.` });
+    }
+    const uses = raw.maxUses ?? null;
+    if (uses !== null && (!Number.isInteger(uses) || uses < 1 || uses > SHARE_LINKS.MAX_USES)) {
+      throw new ValidationError({ maxUses: `Elige entre 1 y ${SHARE_LINKS.MAX_USES} usos.` });
+    }
+    return new ShareLinkSettings(raw.role as InvitableRole, days, uses);
+  }
+
+  expiresAt(now: Date): Date | null {
+    return this.expiresInDays === null ? null : new Date(now.getTime() + this.expiresInDays * SHARE_LINKS.DAY_MS);
+  }
+}
 
 const RESERVED_NAMES = new Set(['CON', 'PRN', 'AUX', 'NUL', 'COM1', 'COM2', 'LPT1', 'LPT2']);
 

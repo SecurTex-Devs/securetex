@@ -186,6 +186,39 @@ export class MembersDto {
   readonly invitations!: InvitationDto[];
 }
 
+/** Enlace de compartición sin revocar. Nunca incluye el token ni su hash. */
+export class ShareLinkDto {
+  readonly id!: string;
+  readonly role!: 'owner' | 'editor' | 'reviewer' | 'viewer';
+  readonly createdAt!: Date;
+  readonly expiresAt!: Date | null;
+  /** Sin valor, no tiene límite de usos. */
+  readonly maxUses!: number | null;
+  readonly useCount!: number;
+  readonly lastUsedAt!: Date | null;
+  /** `expired` o `exhausted`: sigue sin revocar, pero ya no deja entrar a nadie. */
+  readonly status!: 'active' | 'expired' | 'exhausted';
+}
+
+export class ShareLinkStateDto {
+  /** El enlace sin revocar del proyecto, o null si no hay ninguno. */
+  readonly link!: ShareLinkDto | null;
+}
+
+export class CreatedShareLinkDto {
+  readonly link!: ShareLinkDto;
+  /** Enlace completo con el token en el fragmento `#token=`. Se muestra UNA sola vez: no se puede volver a consultar. */
+  readonly url!: string;
+}
+
+export class RedeemedShareLinkDto {
+  readonly projectId!: string;
+  /** Tu rol en el proyecto. */
+  readonly role!: 'owner' | 'editor' | 'reviewer' | 'viewer';
+  /** `already_member` si ya colaborabas: no cambia tu rol ni gasta un uso del enlace. */
+  readonly status!: 'joined' | 'already_member';
+}
+
 export class InvitationProjectDto {
   readonly id!: string;
   readonly name!: string;

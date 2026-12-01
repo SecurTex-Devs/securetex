@@ -124,6 +124,7 @@ model User {
   preferences  EditorPreferences?
   ownedProjects Project[]       @relation("ProjectOwner")
   memberships  ProjectMember[]  @relation("MemberUser")
+  shareLinks   ShareLink[]      @relation("ShareLinkCreator")
   tags         Tag[]
 
   @@index([status])
@@ -330,6 +331,7 @@ model Project {
   owner       User            @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   members     ProjectMember[]
   invitations Invitation[]
+  shareLinks  ShareLink[]
   tags        ProjectTag[]
   key         ProjectKey?
   files       ProjectFile[]
@@ -376,6 +378,34 @@ model Invitation {
   @@index([emailIndex, status])
   @@index([projectId])
   @@map("invitations")
+}
+
+/// Enlace de compartición (F-054, F-055): token portador que da acceso con su
+/// rol. Solo el propietario lo ve y lo gestiona; el canje lo valida
+/// PostgreSQL con share_link_claim() (migración s6). Como mucho hay uno sin
+/// revocar por proyecto: índice parcial share_links_one_open_per_project.
+model ShareLink {
+  id         String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  projectId  String      @map("project_id") @db.Uuid
+  /// SECRET · SHA-256 del token de 256 bits; el token solo se muestra al crearlo
+  tokenHash  Bytes       @unique @map("token_hash")
+  /// INTERNAL · editor, reviewer o viewer; nunca owner (CHECK en la migración)
+  role       ProjectRole
+  createdBy  String      @map("created_by") @db.Uuid
+  expiresAt  DateTime?   @map("expires_at") @db.Timestamptz(3)
+  /// INTERNAL · NULL = sin límite
+  maxUses    Int?        @map("max_uses")
+  useCount   Int         @default(0) @map("use_count")
+  lastUsedAt DateTime?   @map("last_used_at") @db.Timestamptz(3)
+  revokedAt  DateTime?   @map("revoked_at") @db.Timestamptz(3)
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  creator User    @relation("ShareLinkCreator", fields: [createdBy], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@map("share_links")
 }
 
 /// Las etiquetas son privadas de cada usuario (P-12).

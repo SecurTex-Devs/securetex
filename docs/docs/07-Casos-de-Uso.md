@@ -331,7 +331,8 @@ graph LR
 
 **Flujos alternativos**
 
-- **3a.** Enlace de compartición: se genera un token con nivel de acceso; se muestra **una sola vez**; puede revocarse y regenerarse.
+- **3a.** Enlace de compartición: el propietario elige el rol (Lector, Revisor o Editor), una caducidad opcional y un límite de usos opcional. El sistema genera un token de 256 bits, guarda su hash y muestra el enlace `/unirse#token=…` **una sola vez**; revoca el anterior si lo había y registra `project.share_link.created`. Quien abre el enlace inicia sesión con una cuenta verificada (la página conserva el token solo en memoria) y pulsa «Unirme al proyecto»: el sistema valida el token, cuenta un uso, crea la fila en `project_members` como al aceptar una invitación y registra `project.share_link.redeemed`. Si ya era miembro, no cambia su rol ni gasta un uso. El propietario puede regenerar el enlace (mismos ajustes, token nuevo) o revocarlo (`project.share_link.revoked`); ninguna de las dos acciones expulsa a quien ya se unió.
+- **3b.** Enlace inexistente, revocado, caducado o agotado → el mismo 404 y `project.share_link.rejected`. Quien fue expulsado por el propietario no vuelve a entrar con el enlace (403). La demo no puede crear ni canjear enlaces.
 - **8a.** El invitado no tiene cuenta → se le lleva a CU-01 y la invitación queda pendiente y ligada al correo.
 
 **Flujos de excepción**
@@ -340,7 +341,7 @@ graph LR
 - **E2.** El invitado ya es miembro → se actualiza el rol previa confirmación.
 - **E3.** Invitación caducada → se ofrece solicitar una nueva; la caducada se marca `expired`.
 
-**Consideraciones de seguridad** — Mitiga T-P01 y T-P02. El token nunca aparece en logs, URLs de redirección ni cabecera `Referer` (se envía `Referrer-Policy: no-referrer` en esas páginas). Revocar el acceso cierra los WebSockets del usuario en menos de 5 s (T-P04).
+**Consideraciones de seguridad** — Mitiga T-P01 y T-P02. El token nunca aparece en logs, URLs de redirección ni cabecera `Referer` (se envía `Referrer-Policy: no-referrer` en esas páginas); viaja en el fragmento de la URL y en el cuerpo del canje, nunca en la query. El canje tiene límite de tasa. Revocar el acceso cierra los WebSockets del usuario en menos de 5 s (T-P04).
 
 ---
 
@@ -632,7 +633,7 @@ graph LR
 | CU-01 | RF-001, RF-010, RS-001 | T-A01, T-A09, T-A10 | `e2e/register.spec.ts` |
 | CU-02 | RF-002, RF-003, RF-005 | T-A02, T-A05, T-A06, T-A07 | `e2e/oauth-login.spec.ts` |
 | CU-03 | RF-006 | T-A02 | `e2e/mfa.spec.ts` |
-| CU-14 | RF-026, RF-027 | T-P01, T-P02, T-P04 | `e2e/share-project.spec.ts` |
+| CU-14 | RF-026, RF-027 | T-P01, T-P02, T-P04 | `security/share-links.test.mjs` · `tools/ci/e2e.mjs` (enlace con dos navegadores) |
 | CU-17 | RF-031, RF-033 | T-F01, T-F04, T-F05 | `e2e/upload.spec.ts` |
 | CU-20 | RF-040…RF-048 | T-R06 | `e2e/editor.spec.ts` |
 | CU-21 | RF-050…RF-058 | T-C01…T-C13 | `e2e/compile.spec.ts` |

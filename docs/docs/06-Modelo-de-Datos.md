@@ -204,14 +204,18 @@ erDiagram
 
 | Columna | Tipo | Notas |
 |---|---|---|
-| `id` | `uuid` PK | |
-| `project_id` | `uuid` FK ON DELETE CASCADE | |
-| `token_hash` | `text` | **SECRET** — el token de 256 bits solo se muestra una vez |
-| `access_level` | `share_access` | `edit`, `view`, `pdf_only` |
-| `created_by` | `uuid` FK | |
-| `expires_at` | `timestamptz` NULL | |
-| `max_uses`, `use_count` | `integer` | Opcional |
-| `revoked_at` | `timestamptz` | |
+| `id` | `uuid` PK | UUIDv7 |
+| `project_id` | `uuid` FK ON DELETE CASCADE | Como mucho un enlace sin revocar por proyecto (índice parcial) |
+| `token_hash` | `bytea` UNIQUE | **SECRET** — SHA-256 del token de 256 bits; el token solo se muestra al crearlo. La API puede escribirlo, pero no leerlo |
+| `role` | `project_role` | `viewer`, `reviewer` o `editor`; nunca `owner` (CHECK) |
+| `created_by` | `uuid` FK | El propietario que lo creó |
+| `expires_at` | `timestamptz` NULL | Opcional, como mucho 30 días |
+| `max_uses` | `integer` NULL | Opcional, de 1 a 100 |
+| `use_count`, `last_used_at` | `integer`, `timestamptz` | Solo los cambia `share_link_claim()` |
+| `revoked_at` | `timestamptz` | Revocar no expulsa a quien ya se unió |
+| `created_at`, `updated_at` | `timestamptz` | |
+
+RLS (migración s6): solo el propietario del proyecto ve, crea y revoca sus enlaces; ningún otro usuario, tampoco quien canjea, puede leer la tabla. El canje lo hace la función `share_link_claim()` (rol propio `securtex_share_links`): bloquea la fila, comprueba caducidad, límite de usos, proyecto activo y cuenta verificada, y cuenta el uso. El alta en `project_members` la inserta después la API, igual que al aceptar una invitación, y la política `members_insert` solo la admite si hay un canje válido de ese enlace, para ese proyecto y rol, en la misma transacción. El nivel `pdf_only` de F-057 queda fuera de esta entrega.
 
 #### `invitations` (F-050, F-056)
 

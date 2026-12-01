@@ -78,10 +78,21 @@ jobs:
           pnpm --dir frontend api:check
           git diff --exit-code -- backend/contracts/openapi.json frontend/contracts/openapi.json frontend/src/shared/api/generated.ts
       - name: Todos los casos de abuso contra servicios reales
+        env:
+          API_V8_COVERAGE_DIR: ${{ runner.temp }}/api-v8
         run: |
           SEED_DEMO_PASSWORD=$(sed -n 's/^SEED_DEMO_PASSWORD=//p' .env)
           test -n "$SEED_DEMO_PASSWORD"
           export SEED_DEMO_PASSWORD
+          # La misma imagen de la API, con la cobertura V8 del servidor (tools/ci/coverage.compose.yml).
+          # Los volcados pasan al usuario de la API (node) mientras escribe y vuelven al runner para
+          # procesarlos, sin abrir permisos a nadie más. El chown lo hace root en un contenedor efímero
+          # del mismo servicio, sin más capacidad que CAP_CHOWN.
+          export COMPOSE_FILE=docker-compose.yml:tools/ci/coverage.compose.yml
+          coverage_owner() { docker compose run --rm --no-deps --user 0 --cap-add CHOWN --entrypoint chown api -R "$1" /coverage; }
+          mkdir -p "$API_V8_COVERAGE_DIR"
+          coverage_owner node:node
+          docker compose up --detach --wait --wait-timeout 120 api
           for suite in backend/apps/api/test/security/*.test.mjs; do
             echo "::group::Caso de abuso: $(basename "$suite")"
             docker compose restart api
@@ -93,6 +104,34 @@ jobs:
             fi
             echo '::endgroup::'
           done
+          # Al pararse, la API vuelca la cobertura pendiente (V8 la escribe con permisos 0600). Los pasos
+          # siguientes usan la API sin cobertura.
+          docker compose stop api
+          coverage_owner "$(id -u):$(id -g)"
+          unset COMPOSE_FILE
+          docker compose up --detach --wait --wait-timeout 120 api
+      - name: Cobertura de la API con unitarias y casos de abuso
+        env:
+          API_V8_COVERAGE_DIR: ${{ runner.temp }}/api-v8
+        run: |
+          # Sin pipefail, el tee de la última línea ocultaría un fallo del script.
+          set -o pipefail
+          # El dist exacto que se ejecutó, con sus source maps, junto a src para mapear la cobertura.
+          rm -rf backend/apps/api/dist
+          docker compose cp api:/repo/apps/api/dist backend/apps/api/dist
+          node tools/ci/coverage/api-coverage.mjs --v8 "$API_V8_COVERAGE_DIR" --dist backend/apps/api/dist | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Cobertura para SonarQube
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          # El commit que se tiene en local: en un PR, el último de la rama, no la fusión de prueba.
+          name: cobertura-api-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            backend/apps/api/coverage/lcov-sonar.info
+            backend/apps/api/coverage/lcov-unitarias.info
+            backend/apps/api/coverage/lcov-abuso.info
+            backend/apps/api/coverage/cobertura.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Reinicio nocturno sin afectar cuentas normales
         run: |
           docker compose restart api

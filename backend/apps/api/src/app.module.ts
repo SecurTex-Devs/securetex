@@ -38,6 +38,8 @@ import { AuthController } from './presentation/http/auth.controller';
 import { MeController } from './presentation/http/me.controller';
 import { ProblemDetailsFilter } from './presentation/http/problem-details.filter';
 import { InvitationsController, ProjectsController, TagsController } from './presentation/http/projects.controller';
+import { ShareLinkRedemptionController, ShareLinksController } from './presentation/http/share-links.controller';
+import { ShareLinksService } from './application/projects/share-links.service';
 import { SecurityGuard } from './presentation/http/security';
 import { AdminController, HealthController } from './presentation/http/system.controller';
 
@@ -46,12 +48,12 @@ import { AdminController, HealthController } from './presentation/http/system.co
     // Límite global por IP; los endpoints sensibles declaran el suyo con @Throttle.
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 120 }]),
   ],
-  controllers: [DemoController, AuthController, MeController, ProjectsController, InvitationsController, TagsController, FilesController, CompileController, DuplicateController, CryptoController, AdminController, HealthController],
+  controllers: [DemoController, AuthController, MeController, ProjectsController, InvitationsController, ShareLinksController, ShareLinkRedemptionController, TagsController, FilesController, CompileController, DuplicateController, CryptoController, AdminController, HealthController],
   providers: [
     DemoService, DemoLimits,
     Databases, Mailer, PasswordHasher, SecretBox, AccessTokenService, BreachedPasswordChecker,
     AuditLog, SessionService, LoginThrottle, MfaService, EmailTokenService, NewPasswordService,
-    AuthService, OidcService, AccountService, ProjectsService,
+    AuthService, OidcService, AccountService, ProjectsService, ShareLinksService,
     FileCrypto, FieldCipher, PersonalData, TransportCrypto, EncryptedFileStore, FilesService, AdminUsersService,
     SandboxClient, ArtifactSigner, CompileService,
     CollabService, CollabGateway,

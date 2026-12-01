@@ -69,6 +69,20 @@ export const PROJECTS = {
   TAG_NAME_MAX_LENGTH: 40,
 } as const;
 
+/**
+ * Enlaces de compartición (F-054, F-055, T-P02). El token es un portador:
+ * cuanto menos dure y menos usos admita, menor es el daño si se filtra. Por
+ * eso la caducidad tiene un máximo y el límite de usos también, aunque ambos
+ * son opcionales.
+ */
+export const SHARE_LINKS = {
+  /** Caducidad máxima que se puede elegir (la interfaz ofrece 1, 7 y 30 días). */
+  MAX_TTL_DAYS: 30,
+  /** Usos máximos que se pueden fijar; sin valor, el enlace no tiene límite. */
+  MAX_USES: 100,
+  DAY_MS,
+} as const;
+
 export const FILES = {
   /** F-074 · cuota por archivo de texto */
   MAX_FILE_BYTES: 1_000_000,

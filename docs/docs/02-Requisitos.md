@@ -407,7 +407,7 @@ graph LR
 | Funcionalidad | Requisito | Caso de uso | Componente | Prueba |
 |---|---|---|---|---|
 | F-004 | RF-002 | CU-02 | `auth-service`, Keycloak | `e2e/auth-google.spec.ts` |
-| F-054 | RF-027, RS-011 | CU-14 | `project-service` | `unit/share-token.spec.ts` |
+| F-054 | RF-027, RS-011 | CU-14 | `project-service` | `unit/share-links.spec.ts` · `security/share-links.test.mjs` |
 | F-120 | RF-050, RS-030…RS-037 | CU-21 | `compile-orchestrator`, `texlive-runner` | `security/compile-sandbox.spec.ts` |
 | F-150 | RF-070, RF-073 | CU-25 | `collab-service` | `load/crdt-convergence.spec.ts` |
 | F-170 | RF-081 | CU-30 | `review-service` | `unit/track-changes.spec.ts` |

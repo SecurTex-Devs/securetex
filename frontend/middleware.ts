@@ -12,7 +12,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 const PRIVATE_PREFIXES = ['/proyectos', '/proyecto/', '/ajustes', '/admin', '/plantillas/publicar'];
 const SESSION_COOKIES = ['stx_at', 'stx_rt', '__Host-stx_at', '__Secure-stx_rt'];
 /** Páginas que reciben un token en el fragmento: no deben filtrar nada por Referer. */
-const NO_REFERRER_PATHS = ['/verificar', '/nueva-contrasena'];
+const NO_REFERRER_PATHS = ['/verificar', '/nueva-contrasena', '/unirse'];
 /** Cabeceras de reescritura de ruta que respetan algunos proxies: ninguna capa de SecurTex las usa. */
 const REWRITE_HEADERS = ['x-original-url', 'x-rewrite-url'];
 /** Tamaños por defecto de next/image (deviceSizes + imageSizes). El optimizador solo sirve /landing/**. */

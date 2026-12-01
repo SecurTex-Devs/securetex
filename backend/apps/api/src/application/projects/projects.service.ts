@@ -12,6 +12,7 @@ import { FIELD, FieldCipher } from '../../infrastructure/security/field-cipher';
 import { loadEnv } from '../../config/env';
 import { AuditLog } from '../audit/audit-log';
 import type { Actor, RequestMeta } from '../request-meta';
+import { grantMembership } from './membership';
 
 export type ProjectFilter = 'all' | 'owned' | 'shared' | 'archived' | 'trash';
 export type ProjectSort = 'name' | '-name' | 'lastActivity' | '-lastActivity';
@@ -309,11 +310,7 @@ export class ProjectsService {
       if (!invitation) throw new NotFoundError();
       if (accept) {
         // RLS solo admite esta fila si existe la invitación pendiente para ese rol exacto.
-        await tx.projectMember.upsert({
-          where: { projectId_userId: { projectId: invitation.projectId, userId: actor.userId } },
-          create: { projectId: invitation.projectId, userId: actor.userId, role: invitation.role, invitedBy: invitation.invitedBy },
-          update: { role: invitation.role, revokedAt: null },
-        });
+        await grantMembership(tx, { projectId: invitation.projectId, userId: actor.userId, role: invitation.role, grantedBy: invitation.invitedBy });
       }
       await tx.invitation.update({ where: { id: invitation.id }, data: { status: accept ? 'accepted' : 'declined', respondedAt: new Date() } });
     });

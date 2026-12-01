@@ -7,7 +7,8 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
-      reporter: ['text', 'json-summary', 'html'],
+      // `json` (coverage-final.json) es la entrada de tools/ci/coverage/api-coverage.mjs.
+      reporter: ['text', 'json-summary', 'json', 'html'],
     },
   },
 });

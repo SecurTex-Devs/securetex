@@ -22,3 +22,5 @@ export type ChainVerification = Schemas['ChainVerificationDto'];
 export type ProjectRole = Project['role'];
 export type CompilerEngine = Project['compiler'];
 export type InvitableRole = Schemas['InviteMemberDto']['role'];
+export type ShareLink = Schemas['ShareLinkDto'];
+export type CreatedShareLink = Schemas['CreatedShareLinkDto'];
