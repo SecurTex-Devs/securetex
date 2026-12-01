@@ -1,0 +1,15 @@
+# Solo CI, paso «Todos los casos de abuso contra servicios reales»: la misma imagen de la API,
+# con la cobertura V8 del proceso del servidor. No cambia la imagen ni la configuración de producción.
+#
+#   API_V8_COVERAGE_DIR=<directorio con permiso de escritura para el uid 1000>
+#   docker compose -f docker-compose.yml -f tools/ci/coverage.compose.yml up --detach --wait api
+#
+# NODE_V8_COVERAGE va en la orden y no en el entorno del servicio para que solo lo herede el
+# servidor, no las sondas de salud ni los scripts que se lanzan con `docker compose exec`.
+# tools/ci/coverage/api-coverage.mjs convierte después la cobertura de dist a src.
+services:
+  api:
+    command: ["env", "NODE_V8_COVERAGE=/coverage", "node", "--require", "/ci-coverage/flush-on-signal.cjs", "dist/main.js"]
+    volumes:
+      - ${API_V8_COVERAGE_DIR:?falta el directorio de la cobertura V8 de la API}:/coverage
+      - ./tools/ci/coverage:/ci-coverage:ro
