@@ -6,15 +6,43 @@ El análisis estático usa SonarQube Community con la configuración versionada 
 
 ```bash
 docker run -d --name sonar -p 127.0.0.1:9000:9000 -e SONAR_ES_BOOTSTRAP_CHECKS_DISABLE=true sonarqube:community
-# Cobertura que midió CI para ese mismo commit: unitarias y casos de abuso, rutas relativas a la raíz
-gh run download <id-de-la-ejecución> --name cobertura-api-<sha> --dir backend/apps/api/coverage
-docker run --rm -e SONAR_HOST_URL=http://host.docker.internal:9000 -e SONAR_TOKEN=<token> -v "$PWD:/usr/src" \
-  sonarsource/sonar-scanner-cli -Dsonar.qualitygate.wait=true
 ```
 
-La primera vez hay que cambiar la contraseña inicial de `admin` y generar un token de análisis. El servidor queda en `127.0.0.1` y no se publica.
+La primera vez hay que cambiar la contraseña inicial de `admin` y generar un token de análisis. El servidor queda en `127.0.0.1` y no se publica. El análisis con la cobertura de CI se describe en [Analizar en local con la cobertura del CI](#analizar-en-local-con-la-cobertura-del-ci).
 
 Sin una ejecución de CI solo se puede medir en local la cobertura de las unitarias: `pnpm exec vitest run --coverage --coverage.reporter=lcov` en `backend/apps/api` y `sed 's#^SF:src/#SF:backend/apps/api/src/#'` de `coverage/lcov.info` a `coverage/lcov-sonar.info`. Ese análisis da el número de la fila «Unitarias» de la tabla siguiente, no el de la unión.
+
+## Analizar en local con la cobertura del CI
+
+Desde PowerShell, en la raíz del checkout, con Docker Desktop y `gh`. No hace falta Node ni instalar dependencias: con y sin `node_modules` el análisis da el mismo resultado. Usa el SonarQube local de `http://localhost:19000` (proyecto `securetex`).
+
+1. Poner el checkout en el último commit de develop:
+
+    ```powershell
+    git switch develop; git pull --ff-only
+    ```
+
+2. Descargar la cobertura que midió CI para ese commit. Es el artefacto `cobertura-api-<sha del commit>`, que CI publica en cada PR (con el último commit de la rama) y cada vez que se lanza el workflow. Deja `lcov-sonar.info` en `backend\apps\api\coverage\`, que es la ruta que lee `sonar-project.properties`. Antes borra la descarga anterior, porque `gh` no sobrescribe archivos:
+
+    ```powershell
+    Remove-Item backend\apps\api\coverage\lcov-*.info, backend\apps\api\coverage\cobertura.json -ErrorAction SilentlyContinue; gh run download -R SecurTex-Devs/securetex -n "cobertura-api-$(git rev-parse HEAD)" -D backend\apps\api\coverage
+    ```
+
+    Si responde `no artifact matches`, CI aún no ha medido ese commit (develop solo se mide en los PR de develop a main). Para lanzarlo a mano sobre develop, espera a que termine (unos 15 minutos) y repite la descarga:
+
+    ```powershell
+    gh workflow run production.yml -R SecurTex-Devs/securetex --ref develop
+    ```
+
+3. Analizar. El token se lee del archivo y se pasa por el entorno, sin escribirlo en la orden ni mostrarlo:
+
+    ```powershell
+    $env:SONAR_TOKEN = (Get-Content 'D:\UTA\8vo_Semestre\Seguridad de Software\OverleafProject\sonarqube-token-cobertura.txt' -Raw).Trim(); docker run --rm --memory 3g -e SONAR_HOST_URL=http://host.docker.internal:19000 -e SONAR_TOKEN -v "${PWD}:/usr/src" sonarsource/sonar-scanner-cli "-Dsonar.qualitygate.wait=true" "-Dsonar.scm.disabled=true" "-Dsonar.javascript.node.maxspace=1536"; Remove-Item Env:SONAR_TOKEN
+    ```
+
+    Los `-D…` van entre comillas porque PowerShell, si no, parte el argumento en el primer punto. `sonar.scm.disabled` reproduce las condiciones de las cifras de esta página: con git activo, SonarQube decide con la autoría de cada línea qué cuenta como código nuevo, y la cobertura del código nuevo puede variar.
+
+El resultado aparece en `http://localhost:19000/dashboard?id=securetex`.
 
 ## Cobertura
 
@@ -23,7 +51,7 @@ Sin una ejecución de CI solo se puede medir en local la cobertura de las unitar
 1. **Unitarias.** `pnpm --dir backend test:coverage` ejecuta `test/unit` con vitest y deja `coverage/coverage-final.json`.
 2. **Casos de abuso.** En el paso «Todos los casos de abuso contra servicios reales» la API arranca con `tools/ci/coverage.compose.yml`: la misma imagen, con `NODE_V8_COVERAGE` solo para el proceso del servidor (no para las sondas de salud ni para los scripts lanzados con `docker compose exec`). Entre suites la API se reinicia con SIGTERM. V8 solo escribe la cobertura si el proceso sale por sí mismo, y Node es el PID 1 del contenedor, que ignora la señal que Nest se reenvía al cerrar: si el proceso no termina solo, Docker lo mata con SIGKILL a los 10 s y la cobertura se pierde (en la prueba local, sin el manejador, la parada final acabó así). Por eso `tools/ci/coverage/flush-on-signal.cjs`, precargado con `--require`, la vuelca con `v8.takeCoverage()` en cuanto llega la señal y sale cuando Nest ha cerrado. Al acabar se para la API y los pasos siguientes vuelven a la API sin cobertura. La imagen de producción no cambia.
 3. **Conversión y unión.** `tools/ci/coverage/api-coverage.mjs` copia el `dist` de la imagen que se ejecutó y mapea los volcados a `src` con los source maps de tsc (`sourceMap` ya está activo en `tsconfig.json`). Convierte con `ast-v8-to-istanbul`, el mismo conversor de `@vitest/coverage-v8`, e ignora lo que añade tsc al compilar a CommonJS (los `require` de los imports, `exports.X = X`, los `__decorate` y la fábrica `_OPENAPI_METADATA_FACTORY` del plugin de Swagger), igual que vitest ignora sus equivalentes de Vite: si no, cargar un módulo «cubriría» sus imports y sus decoradores. Después suma los dos orígenes emparejando por línea, porque esbuild y tsc no dan las mismas columnas al mapear de vuelta a `src`.
-4. **Publicación.** El job publica el artefacto `cobertura-api-<sha>` (`lcov-sonar.info`, `lcov-unitarias.info`, `lcov-abuso.info` y `cobertura.json`) y deja la tabla de los tres orígenes en el resumen de la ejecución. `<sha>` es el `github.sha` de la ejecución: en un PR, el commit de fusión de prueba con la rama base, no el último de la rama.
+4. **Publicación.** El job publica el artefacto `cobertura-api-<sha>` (`lcov-sonar.info`, `lcov-unitarias.info`, `lcov-abuso.info` y `cobertura.json`) y deja la tabla de los tres orígenes en el resumen de la ejecución. `<sha>` es el commit que se tiene en local: el último de la rama en un PR y el ejecutado en los demás casos. En un PR, CI mide la fusión de prueba con la rama base, que coincide con ese commit cuando la rama está al día.
 
 ### Qué mide cada número
 
