@@ -165,14 +165,16 @@ async function reviewShareLink(owner, guestPage) {
   // La demo no puede unirse; la página borra el token de la barra de direcciones.
   await guestPage.goto(joinUrl);
   await expect(guestPage.getByText('La demo no puede unirse a proyectos.', { exact: false })).toBeVisible();
-  await expect(guestPage).toHaveURL(`${base}/unirse`);
+  await expect.poll(() => guestPage.evaluate(() => location.href), { message: 'el token se borra de la barra de direcciones' }).toBe(`${base}/unirse`);
   const unirse = await fetch(`${base}/unirse`);
   assert.equal(unirse.headers.get('referrer-policy'), 'no-referrer');
 
   const guest = await verifiedUser('enlace-e2e');
   await guestPage.context().clearCookies();
+  // Como quien abre el enlace desde el correo o un chat: una carga nueva, no un cambio de fragmento.
+  await guestPage.goto('about:blank');
   await guestPage.goto(joinUrl);
-  await expect(guestPage).toHaveURL(`${base}/unirse`);
+  await expect.poll(() => guestPage.evaluate(() => location.href), { message: 'el token se borra de la barra de direcciones' }).toBe(`${base}/unirse`);
   await guestPage.getByRole('main').getByRole('link', { name: 'Iniciar sesión', exact: true }).click();
   await guestPage.getByLabel('Correo', { exact: true }).fill(guest.email);
   await guestPage.getByLabel('Contraseña', { exact: true }).fill(guest.password);
@@ -187,6 +189,7 @@ async function reviewShareLink(owner, guestPage) {
 
   await dialog.getByRole('button', { name: 'Revocar enlace', exact: true }).click();
   await expect(dialog.getByRole('button', { name: 'Crear enlace', exact: true })).toBeVisible();
+  await guestPage.goto('about:blank');
   await guestPage.goto(joinUrl);
   await guestPage.getByRole('button', { name: 'Unirme al proyecto', exact: true }).click();
   await expect(guestPage.getByText('Este enlace ya no sirve', { exact: true })).toBeVisible();

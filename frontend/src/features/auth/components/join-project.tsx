@@ -31,9 +31,19 @@ export function JoinProject() {
   const [problem, setProblem] = useState<Problem | null>(null);
 
   useEffect(() => {
-    const fromFragment = consumeFragmentToken();
-    if (fromFragment) holdShareToken(fromFragment);
-    setToken(peekShareToken());
+    // También al pegar otro enlace estando ya en /unirse: el navegador solo
+    // cambia el fragmento, sin recargar la página.
+    const read = () => {
+      const fromFragment = consumeFragmentToken();
+      if (fromFragment) {
+        holdShareToken(fromFragment);
+        setProblem(null);
+      }
+      setToken(peekShareToken());
+    };
+    read();
+    window.addEventListener('hashchange', read);
+    return () => window.removeEventListener('hashchange', read);
   }, []);
 
   if (token === undefined || me.isLoading) return <Busy label={t('join.checking')} />;
