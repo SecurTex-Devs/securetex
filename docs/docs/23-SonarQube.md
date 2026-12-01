@@ -6,14 +6,39 @@ El análisis estático usa SonarQube Community con la configuración versionada 
 
 ```bash
 docker run -d --name sonar -p 127.0.0.1:9000:9000 -e SONAR_ES_BOOTSTRAP_CHECKS_DISABLE=true sonarqube:community
-# Cobertura de las pruebas unitarias del backend, con rutas relativas a la raíz del repositorio
-(cd backend/apps/api && pnpm exec vitest run --coverage --coverage.reporter=lcov)
-sed 's#^SF:src/#SF:backend/apps/api/src/#' backend/apps/api/coverage/lcov.info > backend/apps/api/coverage/lcov-sonar.info
+# Cobertura que midió CI para ese mismo commit: unitarias y casos de abuso, rutas relativas a la raíz
+gh run download <id-de-la-ejecución> --name cobertura-api-<sha> --dir backend/apps/api/coverage
 docker run --rm -e SONAR_HOST_URL=http://host.docker.internal:9000 -e SONAR_TOKEN=<token> -v "$PWD:/usr/src" \
   sonarsource/sonar-scanner-cli -Dsonar.qualitygate.wait=true
 ```
 
 La primera vez hay que cambiar la contraseña inicial de `admin` y generar un token de análisis. El servidor queda en `127.0.0.1` y no se publica.
+
+Sin una ejecución de CI solo se puede medir en local la cobertura de las unitarias: `pnpm exec vitest run --coverage --coverage.reporter=lcov` en `backend/apps/api` y `sed 's#^SF:src/#SF:backend/apps/api/src/#'` de `coverage/lcov.info` a `coverage/lcov-sonar.info`. Ese análisis da el número de la fila «Unitarias» de la tabla siguiente, no el de la unión.
+
+## Cobertura
+
+### Cómo se mide
+
+1. **Unitarias.** `pnpm --dir backend test:coverage` ejecuta `test/unit` con vitest y deja `coverage/coverage-final.json`.
+2. **Casos de abuso.** En el paso «Todos los casos de abuso contra servicios reales» la API arranca con `tools/ci/coverage.compose.yml`: la misma imagen, con `NODE_V8_COVERAGE` solo para el proceso del servidor (no para las sondas de salud ni para los scripts lanzados con `docker compose exec`). Entre suites la API se reinicia con SIGTERM. V8 solo escribe la cobertura si el proceso sale por sí mismo, y Node es el PID 1 del contenedor, que ignora la señal que Nest se reenvía al cerrar: si el proceso no termina solo, Docker lo mata con SIGKILL a los 10 s y la cobertura se pierde (en la prueba local, sin el manejador, la parada final acabó así). Por eso `tools/ci/coverage/flush-on-signal.cjs`, precargado con `--require`, la vuelca con `v8.takeCoverage()` en cuanto llega la señal y sale cuando Nest ha cerrado. Al acabar se para la API y los pasos siguientes vuelven a la API sin cobertura. La imagen de producción no cambia.
+3. **Conversión y unión.** `tools/ci/coverage/api-coverage.mjs` copia el `dist` de la imagen que se ejecutó y mapea los volcados a `src` con los source maps de tsc (`sourceMap` ya está activo en `tsconfig.json`). Convierte con `ast-v8-to-istanbul`, el mismo conversor de `@vitest/coverage-v8`, e ignora lo que añade tsc al compilar a CommonJS (los `require` de los imports, `exports.X = X`, los `__decorate` y la fábrica `_OPENAPI_METADATA_FACTORY` del plugin de Swagger), igual que vitest ignora sus equivalentes de Vite: si no, cargar un módulo «cubriría» sus imports y sus decoradores. Después suma los dos orígenes emparejando por línea, porque esbuild y tsc no dan las mismas columnas al mapear de vuelta a `src`.
+4. **Publicación.** El job publica el artefacto `cobertura-api-<sha>` (`lcov-sonar.info`, `lcov-unitarias.info`, `lcov-abuso.info` y `cobertura.json`) y deja la tabla de los tres orígenes en el resumen de la ejecución.
+
+### Qué mide cada número
+
+| Número | Qué mide |
+|---|---|
+| Unitarias | Las líneas de `backend/apps/api/src` que ejecutan las pruebas de `test/unit`, en proceso y sin servicios externos. |
+| Casos de abuso | Las líneas que ejecuta el servidor de la API de la pila de CI mientras corren las suites de `test/security` contra PostgreSQL, el sandbox de compilación y Mailpit reales, arranque incluido. |
+| Unión | Una línea cuenta como cubierta si la ejecuta cualquiera de los dos. Es `lcov-sonar.info`, lo que lee SonarQube. |
+| Coverage de SonarQube | (líneas cubiertas + condiciones cubiertas) / (líneas + condiciones) de la unión, sin lo que excluye `sonar.coverage.exclusions`. Por eso no coincide con el porcentaje de líneas. |
+
+Cubierta quiere decir ejecutada, no comprobada. Al arrancar, el servidor ejecuta los módulos, las clases y los constructores aunque ninguna prueba los verifique, igual que las unitarias ejecutan lo que importan. Los casos de abuso comprueban códigos de estado, rechazos y efectos en la base de datos, no cada línea que recorren.
+
+Fuera del número quedan el frontend (lo prueba el E2E de navegadores, que no mide cobertura), el sandbox y su controlador, `infra/` y los scripts de operación de la API (`src/scripts`: semillas y contrato), que no se ejecutan en ninguna de las dos mediciones. `src/main.ts` ya no se excluye: el servidor medido lo ejecuta.
+
+Las dos transformaciones no son idénticas. Tras emparejar, las líneas coinciden exactamente; quedan 7 ramas y 3 sentencias que solo existen en un origen (un ternario encadenado y un `else if` que esbuild y tsc sitúan en líneas contiguas). Esas pocas cuentan una vez en cada origen, así que como mucho bajan un poco el porcentaje de ramas; nunca lo suben.
 
 ## Resultado
 
@@ -29,7 +54,7 @@ La primera vez hay que cambiar la contraseña inicial de `admin` y generar un to
 
 El quality gate de un primer análisis solo evalúa código nuevo, así que se revisaron todas las incidencias del código completo, no solo el gate.
 
-La cobertura mide únicamente las pruebas unitarias del backend. El comportamiento de la API se prueba con los casos de abuso contra servicios reales y el frontend con el E2E de navegadores; ninguno genera `lcov`. Por eso `sonar.coverage.exclusions` deja fuera el frontend, la infraestructura y el sandbox.
+Esos dos análisis solo contaban la cobertura de las pruebas unitarias del backend. Desde que CI mide también la del servidor durante los casos de abuso (ver [Cobertura](#cobertura)), la cifra de SonarQube es la de la unión.
 
 ## Correcciones
 
