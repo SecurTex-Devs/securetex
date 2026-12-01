@@ -74,6 +74,15 @@ describe('Minimización de datos', () => {
     expect(anonymizeIp(undefined)).toBe('desconocida');
   });
 
+  it('las direcciones internas no se guardan', () => {
+    for (const ip of ['10.1.2.3', '127.0.0.1', '169.254.1.1', '172.16.0.5', '172.20.0.7', '172.31.255.1', '192.168.1.10', '100.64.0.1', '::ffff:172.20.0.3', '::1', 'fd12:3456::1', 'fe80::1']) {
+      expect(anonymizeIp(ip)).toBe('red interna');
+    }
+    expect(anonymizeIp('172.32.0.1')).toBe('172.32.0.0/24');
+    expect(anonymizeIp('100.128.0.1')).toBe('100.128.0.0/24');
+    expect(anonymizeIp('2001:db8::1')).toBe('2001:db8:0::/48');
+  });
+
   it('etiqueta de dispositivo legible', () => {
     expect(deviceLabel('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36')).toBe('Chrome · Windows');
   });

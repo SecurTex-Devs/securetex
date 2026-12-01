@@ -58,12 +58,25 @@ export interface BibEntry {
   readonly venue: string;
 }
 
+/** Posición de la llave que cierra la entrada abierta antes de `from` (o el final del texto). */
+function closingBrace(content: string, from: number): number {
+  let depth = 1;
+  for (let i = from; i < content.length; i += 1) {
+    if (content[i] === '{') depth += 1;
+    else if (content[i] === '}' && --depth === 0) return i;
+  }
+  return content.length;
+}
+
+/** Cabecera con un patrón lineal y cuerpo hasta su llave de cierre, contando niveles. */
 export function parseBib(content: string): BibEntry[] {
   const entries: BibEntry[] = [];
-  const re = /@\w+\s*\{\s*([^,\s]+)\s*,([\s\S]*?)\n\s*\}/g;
+  const re = /@\w+\s*\{\s*([^,\s]+)\s*,/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(content))) {
-    const body = m[2] ?? '';
+    const end = closingBrace(content, re.lastIndex);
+    const body = content.slice(re.lastIndex, end);
+    re.lastIndex = end + 1;
     const field = (name: string) => new RegExp(`${name}\\s*=\\s*[{"]([^}"]*)[}"]`, 'i').exec(body)?.[1]?.trim() ?? '';
     entries.push({ key: m[1] ?? '', author: field('author'), title: field('title'), year: field('year'), venue: field('journal') || field('booktitle') || field('publisher') });
   }

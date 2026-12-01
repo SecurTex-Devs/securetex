@@ -107,8 +107,14 @@ function canonical(e: CanonicalFields): string {
   ]);
 }
 
+/** Mismo orden que `sort()` sin argumentos: el hash de la cadena de auditoría depende de él. */
+function byCodeUnit(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
 function sortKeys(value: unknown): unknown {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return value;
   const obj = value as Record<string, unknown>;
-  return Object.fromEntries(Object.keys(obj).sort().map((k) => [k, sortKeys(obj[k])]));
+  return Object.fromEntries(Object.keys(obj).sort(byCodeUnit).map((k) => [k, sortKeys(obj[k])]));
 }

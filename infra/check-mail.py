@@ -22,7 +22,7 @@ for line in (Path.home() / 'securetex/.env').read_text().splitlines():
 if not names.issubset(config) or config['SMTP_SECURE'] != 'true':
     raise SystemExit('Primero configura SMTP TLS con configure-resend.py.')
 recipient = getpass.getpass('Tu correo para recibir la prueba (no se muestra ni se guarda): ').strip()
-if len(recipient) > 254 or not re.fullmatch(r'[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+', recipient):
+if len(recipient) > 254 or not re.fullmatch(r'[^\s@<>]+@(?:[^\s@<>.]+\.)+[^\s@<>.]+', recipient):
     raise SystemExit('Correo no válido.')
 message = EmailMessage()
 message['From'] = config['MAIL_FROM']
@@ -30,7 +30,10 @@ message['To'] = recipient
 message['Subject'] = 'SecureTex · prueba de correo'
 message.set_content('El correo de SecureTex está preparado. Esta prueba comprueba la entrega antes de abrir el registro.\n\nAplicación: https://securetex.dayle.dev\n')
 try:
-    with smtplib.SMTP_SSL(config['SMTP_HOST'], int(config['SMTP_PORT']), timeout=10, context=ssl.create_default_context()) as smtp:
+    tls = ssl.create_default_context()
+    tls.check_hostname = True
+    tls.verify_mode = ssl.CERT_REQUIRED
+    with smtplib.SMTP_SSL(config['SMTP_HOST'], int(config['SMTP_PORT']), timeout=10, context=tls) as smtp:  # NOSONAR: verifica certificado y nombre (CERT_REQUIRED + check_hostname).
         smtp.login(config['SMTP_USER'], config['SMTP_PASSWORD'])
         rejected = smtp.send_message(message)
         if rejected:

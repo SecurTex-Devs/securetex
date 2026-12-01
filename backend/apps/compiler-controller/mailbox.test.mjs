@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { failedResult, publish, readRegular, UUID } from './mailbox.mjs';
 
-test('El buzón rechaza enlaces, directorios, exceso y sobrescritura', async () => {
+await test('El buzón rechaza enlaces, directorios, exceso y sobrescritura', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'securetex-mailbox-'));
   try {
     const source = join(dir, 'source');
@@ -25,14 +25,14 @@ test('El buzón rechaza enlaces, directorios, exceso y sobrescritura', async () 
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
-test('El resultado de fallo usa el protocolo de la API y no contiene contenido', () => {
+await test('El resultado de fallo usa el protocolo de la API y no contiene contenido', () => {
   const frame = failedResult();
   const header = JSON.parse(frame.subarray(4).toString());
   assert.equal(frame.readUInt32BE(), frame.length - 4);
   assert.deepEqual(header, { status: 'failed', runs: 0, durationMs: 0, log: '', pdfBytes: 0, synctexBytes: 0 });
 });
 
-test('Identificadores y rutas de control son UUID completos', () => {
+await test('Identificadores y rutas de control son UUID completos', () => {
   assert.equal(UUID.test('4c387bde-f9ad-4927-8ca1-430a9381c220'), true);
   for (const value of ['../x', '123', 'A'.repeat(36), '4c387bde-f9ad-4927-8ca1-430a9381c220/../x', 'x\n']) {
     assert.equal(UUID.test(value), false);

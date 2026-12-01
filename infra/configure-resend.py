@@ -21,7 +21,10 @@ key = getpass.getpass('API key de Resend (Sending access para securetex.dayle.de
 if not key.startswith('re_') or not 16 <= len(key) <= 4096 or any(c in key for c in '\r\n\0'):
     raise SystemExit('Clave vacía o formato no admitido. No se ha cambiado nada.')
 try:
-    with smtplib.SMTP_SSL('smtp.resend.com', 465, timeout=10, context=ssl.create_default_context()) as smtp:
+    tls = ssl.create_default_context()
+    tls.check_hostname = True
+    tls.verify_mode = ssl.CERT_REQUIRED
+    with smtplib.SMTP_SSL('smtp.resend.com', 465, timeout=10, context=tls) as smtp:  # NOSONAR: verifica certificado y nombre (CERT_REQUIRED + check_hostname).
         smtp.login('resend', key)
 except (OSError, smtplib.SMTPException):
     raise SystemExit('No se pudo autenticar por SMTP TLS. No se ha cambiado nada; revisa permisos y conectividad.') from None

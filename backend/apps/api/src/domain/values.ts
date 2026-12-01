@@ -39,7 +39,8 @@ export class Email {
     const ok =
       normalized.length >= 3 &&
       normalized.length <= 254 &&
-      /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:"]{2,}$/.test(normalized);
+      // Las etiquetas del dominio no contienen puntos: el patrón es lineal (sin retroceso cuadrático).
+      /^[^\s@<>()[\]\\,;:"]+@(?:[^\s@<>()[\]\\,;:".]+\.)+[^\s@<>()[\]\\,;:".]{2,}$/.test(normalized);
     if (!ok) throw new ValidationError({ email: 'Escribe un correo válido, por ejemplo nombre@universidad.edu.ec.' });
     return new Email(normalized);
   }
