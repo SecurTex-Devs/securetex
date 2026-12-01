@@ -85,9 +85,13 @@ jobs:
           test -n "$SEED_DEMO_PASSWORD"
           export SEED_DEMO_PASSWORD
           # La misma imagen de la API, con la cobertura V8 del servidor (tools/ci/coverage.compose.yml).
-          # El proceso del contenedor es el uid 1000; el runner, otro.
-          install -d -m 0777 "$API_V8_COVERAGE_DIR"
+          # Los volcados pasan al usuario de la API (node) mientras escribe y vuelven al runner para
+          # procesarlos, sin abrir permisos a nadie más. El chown lo hace root en un contenedor efímero
+          # del mismo servicio, sin más capacidad que CAP_CHOWN.
           export COMPOSE_FILE=docker-compose.yml:tools/ci/coverage.compose.yml
+          coverage_owner() { docker compose run --rm --no-deps --user 0 --cap-add CHOWN --entrypoint chown api -R "$1" /coverage; }
+          mkdir -p "$API_V8_COVERAGE_DIR"
+          coverage_owner node:node
           docker compose up --detach --wait --wait-timeout 120 api
           for suite in backend/apps/api/test/security/*.test.mjs; do
             echo "::group::Caso de abuso: $(basename "$suite")"
@@ -100,10 +104,10 @@ jobs:
             fi
             echo '::endgroup::'
           done
-          # Al pararse, la API vuelca la cobertura pendiente. V8 escribe los volcados con permisos 0600 para
-          # el uid 1000: su propio usuario los abre a lectura. Los pasos siguientes usan la API sin cobertura.
+          # Al pararse, la API vuelca la cobertura pendiente (V8 la escribe con permisos 0600). Los pasos
+          # siguientes usan la API sin cobertura.
           docker compose stop api
-          docker compose run --rm --no-deps --entrypoint sh api -c 'chmod a+r /coverage/*.json'
+          coverage_owner "$(id -u):$(id -g)"
           unset COMPOSE_FILE
           docker compose up --detach --wait --wait-timeout 120 api
       - name: Cobertura de la API con unitarias y casos de abuso

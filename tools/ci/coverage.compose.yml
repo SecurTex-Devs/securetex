@@ -1,7 +1,7 @@
 # Solo CI, paso «Todos los casos de abuso contra servicios reales»: la misma imagen de la API,
 # con la cobertura V8 del proceso del servidor. No cambia la imagen ni la configuración de producción.
 #
-#   API_V8_COVERAGE_DIR=<directorio con permiso de escritura para el uid 1000>
+#   API_V8_COVERAGE_DIR=<directorio del que sea propietario el usuario de la API (node)>
 #   docker compose -f docker-compose.yml -f tools/ci/coverage.compose.yml up --detach --wait api
 #
 # NODE_V8_COVERAGE va en la orden y no en el entorno del servicio para que solo lo herede el
