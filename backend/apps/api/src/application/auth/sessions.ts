@@ -105,12 +105,12 @@ export class SessionService {
    */
   private async rejectedByGuard(userId: string, e: unknown): Promise<never> {
     const message = e instanceof Error ? e.message : '';
-    if (/account_locked/.test(message)) {
+    if (message.includes('account_locked')) {
       const [row] = await this.db.identity.$queryRaw<Array<{ until: Date | null }>>`
         SELECT auth_user_locked_until(${userId}::uuid) AS until`;
       throw lockedError(row?.until ?? new Date(Date.now() + AUTH.LOCK_FALLBACK_RETRY_MS));
     }
-    if (/account_unavailable/.test(message)) throw new UnauthorizedError('account_unavailable');
+    if (message.includes('account_unavailable')) throw new UnauthorizedError('account_unavailable');
     throw e;
   }
 

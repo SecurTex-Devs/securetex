@@ -95,9 +95,17 @@ async function reviewHeaders() {
   const options = await fetch(base + '/api/v1/crypto/transport-key', { method: 'OPTIONS' });
   assert.ok([404, 405].includes(options.status));
   assert.equal(options.headers.get('allow')?.includes('DELETE') ?? false, false);
-  const excludedImage = await fetch(base + '/_next/image?url=%2Fapi%2Fv1%2Fhealth&w=828&q=75');
-  assert.equal(excludedImage.status, 400);
-  assert.ok((await excludedImage.text()).includes('not allowed'));
+  // El optimizador responde lo mismo a toda imagen no permitida: no revela qué rutas o tamaños admite.
+  for (const query of ['url=%2Fapi%2Fv1%2Fhealth&w=828&q=75', 'url=%2Fimage&w=828&q=75', 'url=abc&w=828&q=75', 'url=%2Flanding%2Feditor-escritorio.png&w=9999&q=75', 'url=%2Flanding%2Feditor-escritorio.png&w=640&q=500']) {
+    const image = await fetch(`${base}/_next/image?${query}`);
+    assert.equal(image.status, 400, query);
+    assert.equal(await image.text(), 'Imagen no disponible.', query);
+  }
+  const landingImage = await fetch(base + '/_next/image?url=%2Flanding%2Feditor-escritorio.png&w=640&q=75');
+  assert.equal(landingImage.status, 200);
+  assert.match(landingImage.headers.get('content-type') ?? '', /^image\//);
+  const rewrite = await fetch(base + '/', { headers: { 'X-Original-URL': '/api/v1/admin/audit' } });
+  assert.equal(rewrite.status, 400, 'las cabeceras de reescritura de ruta se rechazan');
   report('Cabeceras de seguridad en HTML, estáticos y redirecciones; caché pública y retorno privado conservados');
 }
 

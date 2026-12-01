@@ -30,7 +30,7 @@ const MAX_OPEN_FILES = 256;
 const MAX_TEX_RUNS = 3;
 /** Un trabajo huérfano (la API se reinició o abandonó la espera) se barre pasado este tiempo. */
 const STALE_MS = 2 * 60_000;
-const HEARTBEAT = '/tmp/compiler-alive';
+const HEARTBEAT = '/tmp/compiler-alive'; // NOSONAR: tmpfs privado del sandbox, sin red ni otros usuarios.
 /**
  * SyncTeX. El .synctex.gz lo escribe TeX, pero el documento puede apagarlo
  * (\synctex=0) y dejar en su lugar un archivo propio con ese nombre: se trata
@@ -247,7 +247,8 @@ function synctexInputs(dir, projectPaths) {
     if (path.startsWith(prefix)) path = path.slice(prefix.length);
     else if (path.startsWith('/')) return;
     path = posix.normalize(path);
-    if (!projectPaths.has(path) || safeRelativePath(path) !== path) return;
+    // safeRelativePath devuelve la ruta sin cambios o null: null descarta la entrada.
+    if (!projectPaths.has(path) || safeRelativePath(path) === null) return;
     if (!index.has(path)) { index.set(path, files.length); files.push(path); }
     tags.set(Number(m[1]), index.get(path));
   };

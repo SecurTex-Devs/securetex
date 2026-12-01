@@ -36,7 +36,7 @@ export class FieldCipher {
 
   encrypt(value: string, context: string): string {
     const iv = randomBytes(IV_BYTES);
-    const cipher = createCipheriv('aes-256-cbc', this.encKey, iv);
+    const cipher = createCipheriv('aes-256-cbc', this.encKey, iv); // NOSONAR: encrypt-then-MAC con HMAC-SHA-256 verificado antes de descifrar (sin oráculo de relleno).
     const ct = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
     return PREFIX + Buffer.concat([iv, ct, this.mac(context, iv, ct)]).toString('base64url');
   }

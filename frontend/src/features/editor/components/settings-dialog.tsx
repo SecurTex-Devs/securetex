@@ -31,7 +31,7 @@ export function SettingsDialog({ project, open, onOpenChange }: { readonly proje
   const autoCompile = useEditor((s) => s.autoCompile);
   const setAutoCompile = useEditor((s) => s.setAutoCompile);
   const canEdit = project.allowedActions.includes('change_settings');
-  const texFiles = useMemo(() => Object.keys(entries).filter((f) => f.endsWith('.tex')).sort(), [entries]);
+  const texFiles = useMemo(() => Object.keys(entries).filter((f) => f.endsWith('.tex')).sort((a, b) => a.localeCompare(b)), [entries]);
   const used = useMemo(() => Object.values(entries).reduce((sum, f) => sum + f.size, 0), [entries]);
   const fail = (e: unknown) => toast.error(isApiError(e) ? e.message : getT('states')('error.title'));
 

@@ -16,7 +16,7 @@ export const auth = {
   'login.providerOff': 'No configurado en este despliegue',
   'login.or': 'o con tu correo',
   'login.email': 'Correo',
-  'login.password': 'Contraseña',
+  'login.password': 'Contraseña', // NOSONAR: etiqueta de la interfaz, no una credencial.
   'login.remember': 'No cerrar sesión',
   'login.rememberHint': 'Durante 7 días en este dispositivo',
   'login.forgot': '¿Olvidaste tu contraseña?',
@@ -43,7 +43,7 @@ export const auth = {
   'register.lastName': 'Apellidos',
   'register.email': 'Correo electrónico',
   'register.emailHint': 'Te enviaremos un enlace para confirmarlo.',
-  'register.password': 'Contraseña',
+  'register.password': 'Contraseña', // NOSONAR: etiqueta de la interfaz, no una credencial.
   'register.passwordHint': 'Mínimo 12 caracteres. La comprobamos contra filtraciones sin enviar la tuya.',
   'register.terms': 'Acepto los términos y la política de privacidad',
   'register.termsError': 'Debes aceptar los términos para continuar.',
@@ -100,7 +100,7 @@ export const auth = {
 
   'reset.title': 'Nueva contraseña',
   'reset.subtitle': 'Elige una contraseña que no uses en ningún otro sitio.',
-  'reset.password': 'Contraseña',
+  'reset.password': 'Contraseña', // NOSONAR: etiqueta de la interfaz, no una credencial.
   'reset.repeat': 'Repetir contraseña',
   'reset.mismatch': 'Las contraseñas no coinciden.',
   'reset.sessions': 'Se cerrarán tus otras sesiones',
