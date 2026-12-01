@@ -85,3 +85,28 @@ El conteo bruto y los estados de ejecución se publican tal como se midieron en 
 Referencias: [clasificación de caché en ZAP](https://www.zaproxy.org/docs/alerts/10049/), [revisión de caché](https://www.zaproxy.org/docs/alerts/10015/), [cookie HttpOnly](https://www.zaproxy.org/docs/alerts/10010/), [prevención CSRF de OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html), [cookies implementadas](https://github.com/SecurTex-Devs/securetex/blob/a6b81c9ab961b5f2c9eb063ec1a1af08128d6f65/backend/apps/api/src/presentation/http/cookies.ts).
 
 Reglas activas revisadas: [inclusión de archivos](https://www.zaproxy.org/docs/alerts/43/), [identificación de proxies](https://www.zaproxy.org/docs/alerts/40025-2/) y [Cookie Slack](https://www.zaproxy.org/docs/alerts/90027/).
+
+## Segunda revisión: 30 de noviembre de 2026
+
+### Pasada activa local
+
+Contra una copia local aislada (proyecto Docker propio, base nueva, claves de prueba) de la rama `sec/endurece-hallazgos-zap`. ZAP 2.17.1 con reglas estables y beta. Sesión real de un usuario sintético sin privilegios de administración, renovada con `/auth/refresh`. Se recorrió la web y se importó el contrato OpenAPI completo: 39 rutas, sin las de autenticación (cubiertas por los casos de abuso de CI), la gestión de sesiones ni las operaciones DELETE. El proxy bloqueó logout y refresh para que el escáner no cerrara su sesión.
+
+| Pasada | Peticiones activas | Alto | Medio | Bajo | Informativo |
+|---|---|---|---|---|---|
+| Antes de corregir (`fa68530`) | 43 484 | 1 | 1 | 1 | 6 |
+| Con las correcciones | 45 399 | 0 | 0 | 0 | 6 |
+
+Reglas: 72 de 76 completas. DOM XSS agotó su plazo; Log4Shell y Text4Shell necesitan un servicio OAST externo, que no se autoriza. La enumeración de usuarios queda fuera porque la autenticación no entra en el fuzzing.
+
+| Regla | Evidencia | Corrección |
+|---|---|---|
+| 43 · Source Code Disclosure, alto | `/_next/image` respondía `"url" parameter is not allowed` o `is invalid` según el motivo: 70 % de parecido, por debajo del umbral. No había código en la respuesta. | El middleware valida `url`, `w` y `q` y responde siempre `400 Imagen no disponible.` |
+| 40038 · Bypassing 403, medio | `GET /` con `X-Original-URL: /api/v1/admin/audit` devolvía la portada (200). Ninguna capa honra la cabecera. | `X-Original-URL` y `X-Rewrite-URL` se rechazan con 400. |
+| 2 · Private IP Disclosure, bajo | `/api/v1/me/activity` mostraba `172.20.0.0/24`, la red de Docker local. | `anonymizeIp` guarda «red interna» para direcciones privadas, de bucle y de enlace local. |
+
+Las informativas restantes describen la aplicación (tecnologías, caché, sesión) y la tolerancia a variaciones de agente de usuario y de cookies; no son vulnerabilidades.
+
+### Pasada pasiva de producción
+
+Con el gateway que entrega el HTML con `no-transform`, Cloudflare ya no inyecta recursos `/cdn-cgi/`, y la cookie CSRF legible ya no existe. La pasada pasiva de producción quedó en 0 altas, 0 medias, 1 baja y 5 informativas. La baja (10096, marcas de tiempo) estaba en las cabeceras `Content-Security-Policy-Report-Only` y `Reporting-Endpoints` que añadía el monitor de scripts de Cloudflare (Client-side security) a una muestra de visitas. Se desactivó en la zona: en 60 visitas de navegador posteriores no apareció ninguna. La CSP con nonce de la aplicación sigue siendo el control efectivo frente a scripts inyectados.
