@@ -154,7 +154,21 @@ function Workspace({ project, files: initialFiles, collabPort }: { readonly proj
   const onSave = useCallback(() => {
     useEditor.getState().flush();
     const e = getT('editor');
-    toast.security(e('crypto.savedToast'), e('crypto.savedHint'));
+    // Solo se anuncia el guardado cuando el servidor lo confirma; si no llega, se avisa.
+    const confirmed = () => toast.security(e('crypto.savedToast'), e('crypto.savedHint'));
+    if (useEditor.getState().saveState === 'saved') confirmed();
+    else {
+      let settled = false;
+      const done = (ok: boolean) => {
+        if (settled) return;
+        settled = true;
+        unsubscribe();
+        window.clearTimeout(timer);
+        if (ok) confirmed(); else toast.error(e('save.notSaved'));
+      };
+      const unsubscribe = useEditor.subscribe((s) => { if (s.saveState === 'saved') done(true); });
+      const timer = window.setTimeout(() => done(false), 6000);
+    }
     void useEditor.getState().build();
   }, []);
 
