@@ -134,7 +134,7 @@ export function PreviewPane() {
             </div>
           </div>
         ) : null}
-        {busy && <CompileProgress status={status} />}
+        {SHOW_COMPILE_PROGRESS && busy && <CompileProgress status={status} />}
       </div>
       {(showPdf ? synctex !== null : result !== null && total > 0) && status !== 'blocked' && (
         <p className="pointer-events-none absolute bottom-3 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded-full xl:block bg-surface/90 px-3 py-1 text-[11px] text-fg-3 shadow-[var(--shadow-card),inset_0_0_0_1px_var(--border)] backdrop-blur">{t('pdf.syncHint')}</p>
@@ -142,6 +142,9 @@ export function PreviewPane() {
     </section>
   );
 }
+
+/** Tarjeta «Analizando en el servidor…» sobre la vista previa. Ponlo en `true` para volver a mostrarla. */
+const SHOW_COMPILE_PROGRESS = false;
 
 const STAGES = ['analyzing', 'running'] as const;
 
