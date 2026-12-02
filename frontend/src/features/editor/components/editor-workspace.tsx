@@ -56,6 +56,9 @@ export function EditorWorkspace({ projectId, collabPort }: { readonly projectId:
   return project.data && files.data ? <Workspace project={project.data} files={files.data} collabPort={collabPort} /> : null;
 }
 
+/** Aviso «sin conexión» de la parte superior. Ponlo en `true` para volver a mostrarlo. */
+const SHOW_OFFLINE_BANNER = false;
+
 function useOnline(): boolean {
   const [online, setOnline] = useState(true);
   useEffect(() => {
@@ -124,6 +127,18 @@ function Workspace({ project, files: initialFiles, collabPort }: { readonly proj
     if (notice) toast.error(notice.message);
   }, [notice]);
 
+  // Si el guardado estuvo atascado (base o red caídas) y se recupera, el PDF se recompila solo
+  // para reflejar lo que la persona escribió mientras tanto.
+  useEffect(() => {
+    let since: number | null = null;
+    return useEditor.subscribe((s) => {
+      if (s.saveState !== 'saved') { since ??= Date.now(); return; }
+      const stuck = since !== null && Date.now() - since > 4000;
+      since = null;
+      if (stuck && useEditor.getState().status !== 'running') void useEditor.getState().build();
+    });
+  }, []);
+
   // Aviso del navegador si se intenta cerrar con cambios que el servidor aún no confirmó.
   useEffect(() => {
     if (!pending) return;
@@ -186,7 +201,7 @@ function Workspace({ project, files: initialFiles, collabPort }: { readonly proj
     <div className="flex h-dvh flex-col bg-bg">
       <EditorTopBar project={project} online={online} isDemo={isDemo} onShare={() => setDialog('share')} onSettings={() => setDialog('settings')} />
       {isDemo && <p className="border-b border-line bg-brand-soft px-3 py-2 text-[12px] leading-snug text-fg-2">{t('demo.notice')}</p>}
-      {!online && (
+      {SHOW_OFFLINE_BANNER && !online && (
         <div role="status" className="flex items-center gap-2 border-b border-line bg-warn-soft px-4 py-1.5 text-[13px] text-fg">
           <WifiOff className="size-4 text-warn" strokeWidth={1.75} aria-hidden="true" />{t('offlineBanner')}
         </div>
