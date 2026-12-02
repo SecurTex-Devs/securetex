@@ -338,6 +338,10 @@ export class CollabService implements OnModuleDestroy {
       } else room.dirty.add(fileId);
     }
     await this.persistState(room);
+    // Si la base falló, lo pendiente se reintenta solo mientras haya alguien conectado.
+    if ((room.dirty.size > 0 || room.stateDirty) && room.peers.size > 0 && !room.timer) {
+      room.timer = setTimeout(() => void this.persist(room), 3000);
+    }
     for (const [peer, applied] of acks) if (room.peers.has(peer)) peer.send(json(MSG.SAVED, { ack: applied, pending: room.dirty.size }));
   }
 
