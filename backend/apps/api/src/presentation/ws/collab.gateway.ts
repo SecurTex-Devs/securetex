@@ -10,7 +10,7 @@ import { ProjectsService } from '../../application/projects/projects.service';
 import type { Actor, RequestMeta } from '../../application/request-meta';
 import { loadEnv } from '../../config/env';
 import { COLLAB } from '../../domain/constants';
-import { IntegrityError, NotFoundError } from '../../domain/errors';
+import { DomainError, IntegrityError, NotFoundError } from '../../domain/errors';
 import { decide } from '../../domain/project-policy';
 import { asUserId } from '../../domain/values';
 import { PersonalData } from '../../infrastructure/security/personal-data';
@@ -92,7 +92,13 @@ export class CollabGateway implements OnModuleDestroy {
     };
     ws.on('message', buffer);
     const meta: RequestMeta = { traceId: randomUUID().replace(/-/g, ''), ip: req.socket.remoteAddress, userAgent: req.headers['user-agent'] };
-    const actor = await this.sessions.authenticate(parseCookies(req.headers.cookie)[COOKIES.access]).catch(() => null);
+    let unavailable = false;
+    const actor = await this.sessions.authenticate(parseCookies(req.headers.cookie)[COOKIES.access]).catch((e: unknown) => {
+      // Una caída de la base no es una sesión inválida: el cliente debe reintentar, no ir al inicio de sesión.
+      unavailable = !(e instanceof DomainError);
+      return null;
+    });
+    if (unavailable) return ws.close(1013, 'unavailable');
     if (!actor) return ws.close(CLOSE.UNAUTHENTICATED, 'unauthenticated');
 
     const open = this.perUser.get(actor.userId) ?? 0;
@@ -102,7 +108,8 @@ export class CollabGateway implements OnModuleDestroy {
     try {
       const { role } = await this.projects.authorize(actor, projectId, 'view');
       readOnly = !decide(role, 'edit_content').allowed;
-    } catch {
+    } catch (e) {
+      if (!(e instanceof DomainError)) return ws.close(1013, 'unavailable');
       // 404 uniforme: no se distingue «no existe» de «no eres miembro» (T-P07).
       return ws.close(CLOSE.NOT_FOUND, 'not_found');
     }

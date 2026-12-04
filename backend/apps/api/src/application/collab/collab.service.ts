@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import * as Y from 'yjs';
 import { applyAwarenessUpdate, Awareness, encodeAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness';
 import { COLLAB, HISTORY } from '../../domain/constants';
-import { IntegrityError, ValidationError } from '../../domain/errors';
+import { ForbiddenError, IntegrityError, NotFoundError, UnauthorizedError, ValidationError } from '../../domain/errors';
 import { decide } from '../../domain/project-policy';
 import { SessionService } from '../auth/sessions';
 import { FilesService, isBinaryKind } from '../files/files.service';
@@ -338,6 +338,10 @@ export class CollabService implements OnModuleDestroy {
       } else room.dirty.add(fileId);
     }
     await this.persistState(room);
+    // Si la base falló, lo pendiente se reintenta solo mientras haya alguien conectado.
+    if ((room.dirty.size > 0 || room.stateDirty) && room.peers.size > 0 && !room.timer) {
+      room.timer = setTimeout(() => void this.persist(room), 3000);
+    }
     for (const [peer, applied] of acks) if (room.peers.has(peer)) peer.send(json(MSG.SAVED, { ack: applied, pending: room.dirty.size }));
   }
 
@@ -407,7 +411,7 @@ export class CollabService implements OnModuleDestroy {
   private async revalidateRoom(room: Room): Promise<void> {
     for (const peer of [...room.peers]) {
       try {
-        if (!(await this.sessions.isActive(peer.actor.sessionId, peer.actor.userId))) throw new Error('session');
+        if (!(await this.sessions.isActive(peer.actor.sessionId, peer.actor.userId))) throw new UnauthorizedError('session_inactive');
         const { role } = await this.projects.authorize(peer.actor, room.projectId, 'view');
         const readOnly = !decide(role, 'edit_content').allowed;
         if (readOnly !== peer.readOnly) {
@@ -416,6 +420,8 @@ export class CollabService implements OnModuleDestroy {
         }
       } catch (e) {
         if (e instanceof IntegrityError) continue;
+        // Solo una negativa real retira el acceso; una caída de la base no es una revocación.
+        if (!(e instanceof ForbiddenError || e instanceof NotFoundError || e instanceof UnauthorizedError)) continue;
         peer.send(json(MSG.ERROR, { code: 'access_revoked', message: 'Ya no tienes acceso a este proyecto.' }));
         peer.close(4403, 'access_revoked');
         await this.leave(peer, room.projectId);
