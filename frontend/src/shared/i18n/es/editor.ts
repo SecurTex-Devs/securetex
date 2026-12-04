@@ -12,6 +12,7 @@ export const editor = {
   'offlineBanner': 'Sin conexión. Sigues editando: los cambios se sincronizan y se cifran en cuanto vuelva la red.',
   'save.saved': 'Guardado y cifrado',
   'save.saving': 'Sincronizando…',
+  'save.notSaved': 'Aún no se pudo guardar. Tus cambios siguen en esta pestaña y se reintentará solo; no la cierres.',
   'save.offline': 'Sin conexión · cambios en este dispositivo',
   'save.offlineHint': 'Lo que escribas se guarda en esta pestaña y se envía cifrado al reconectar. No la cierres.',
   'revoked.title': 'Ya no tienes acceso a este proyecto',

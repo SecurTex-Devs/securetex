@@ -13,6 +13,8 @@ overrides:
   "fast-uri@>=4 <4.2.3": "4.2.4"
   # GHSA-ghv9-86vm-4v8m: argon2 > cross-env > cross-spawn 7.0.x.
   "cross-spawn@>=7 <7.1.2": "7.1.2"
+  # GHSA-6jpm-p5cq-9q44: vitest > vite y @nestjs/cli > webpack traen terser < 5.51.3.
+  "terser@>=5 <5.51.3": "5.51.3"
 
 # Solo estos paquetes pueden ejecutar scripts de instalación (AGENTS.md §8:
 # scripts de post-instalación no auditados prohibidos).
